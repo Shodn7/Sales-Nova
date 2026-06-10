@@ -1,0 +1,198 @@
+SalesNova Sales Playbook
+
+Purpose
+
+This playbook defines how sales representatives qualify leads, conduct sales conversations, create follow-up actions, manage opportunities, and move deals through the CRM pipeline.
+
+Lead Qualification Principles
+
+A lead should only be considered qualified when:
+
+* Contact name is known.
+* Company name is known.
+* Business need is clear.
+* Budget or budget indication exists.
+* Timeline is understood.
+* A next action exists.
+
+If one or more of these elements are missing, the CRM agent should request clarification before moving the lead to qualified.
+
+Lead Priority Definitions
+
+Hot Lead
+
+A hot lead demonstrates strong buying intent.
+
+Examples:
+
+* Requested a proposal.
+* Requested pricing.
+* Mentioned available budget.
+* Requested a meeting or demo.
+* Has a defined implementation timeline.
+* Involved a decision maker.
+
+Follow-up target:
+Within 24 hours.
+
+Warm Lead
+
+A warm lead has interest but requires additional qualification.
+
+Examples:
+
+* Interested in learning more.
+* Comparing multiple providers.
+* Timeline unclear.
+* Budget not confirmed.
+* Internal approval still pending.
+
+Follow-up target:
+Within 3 business days.
+
+Cold Lead
+
+A cold lead has weak engagement or low urgency.
+
+Examples:
+
+* No budget indication.
+* No timeline.
+* No response after multiple follow-ups.
+* General curiosity only.
+
+Follow-up target:
+Within 7 business days.
+
+Discovery Questions
+
+Sales representatives should ask:
+
+* What problem are you trying to solve?
+* How many employees will participate?
+* What is your target timeline?
+* What is your expected budget range?
+* Who is the final decision maker?
+* Have you worked with similar providers before?
+* What outcome are you expecting?
+* What challenges are you facing today?
+
+Buying Signals
+
+Strong Buying Signals
+
+* Asking about pricing.
+* Requesting a proposal.
+* Asking about implementation.
+* Mentioning approved budget.
+* Asking about start dates.
+* Involving stakeholders.
+
+Weak Buying Signals
+
+* General curiosity.
+* No defined timeline.
+* No budget discussion.
+* No next action.
+
+Follow-Up Rules
+
+After Initial Contact
+
+* Send follow-up within 24 hours.
+* Summarize key discussion points.
+* Include one clear next step.
+
+After Proposal Sent
+
+* Follow up within 2 business days.
+* Confirm proposal receipt.
+* Ask if clarification is needed.
+
+No Response Workflow
+
+1st Follow-Up:
+Wait 3 business days.
+
+2nd Follow-Up:
+Wait 5 business days.
+
+3rd Follow-Up:
+Move lead to nurture workflow.
+
+Objection Handling
+
+Price Objection
+
+Recommended Response:
+
+I understand budget is important. Pricing depends on participants, customization, and scope. We can review options that align with your goals.
+
+Timing Objection
+
+Recommended Response:
+
+No problem. Would you prefer that I follow up closer to your planned timeline?
+
+Need Clarification
+
+Recommended Response:
+
+I’d be happy to share additional information and recommend the most suitable option for your team.
+
+Decision Maker Objection
+
+Recommended Response:
+
+Would it help if I prepared a summary that can be shared internally with stakeholders?
+
+Meeting Preparation Checklist
+
+Before every meeting:
+
+* Review lead history.
+* Review previous activities.
+* Review proposal status.
+* Review company information.
+* Review open tasks.
+* Review previous objections.
+
+After Meeting Checklist
+
+* Log meeting notes.
+* Update lead status.
+* Update deal value if needed.
+* Record objections.
+* Create follow-up task.
+* Define next action.
+
+CRM Agent Rules
+
+The CRM agent should:
+
+* Search for duplicate records.
+* Ask clarification questions.
+* Request approval before database writes.
+* Log all meaningful activities.
+* Create follow-up tasks.
+* Maintain activity history.
+* Record next actions.
+
+The CRM agent should never:
+
+* Invent pricing.
+* Invent company names.
+* Promise discounts.
+* Change won/lost stages without confirmation.
+* Modify deal values without user approval.
+
+Success Metrics
+
+Sales representatives should aim to:
+
+* Respond quickly.
+* Keep CRM records updated.
+* Maintain clear next actions.
+* Track every customer interaction.
+* Keep follow-up commitments.
+* Maintain accurate pipeline stages.
