@@ -60,7 +60,7 @@ COMPANY_SUFFIXES = [
  
 LEAD_STATUSES  = ["new", "qualified", "proposal", "negotiation", "won", "lost"]
 LEAD_SOURCES   = ["call", "email", "referral", "website", "event", "social_media", "cold_outreach"]
-DEAL_STAGES    = ["open", "won", "lost"]
+DEAL_STAGES = ["open"] * 50 + ["won"] * 30 + ["lost"] * 20
 ACTIVITY_TYPES = ["call", "email", "meeting", "note"]
 TASK_STATUSES  = ["open", "done"]
  
