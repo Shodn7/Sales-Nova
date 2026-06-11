@@ -1,0 +1,57 @@
+from app.tools.search_lead import search_lead
+from app.tools.create_lead import create_lead
+from app.llm.openai_client import chat_with_gpt
+
+
+def match_or_create_lead(entities: dict, db):
+    """
+    Search for existing lead before creating.
+    If multiple matches found, ask one clarification question.
+    """
+    contact = entities.get("contact") or ""
+    company = entities.get("company") or ""
+
+    query = contact or company
+    if not query:
+        return {"status": "error", "message": "No contact or company provided."}
+
+    search_result = search_lead(query, db)
+
+    # No match — create new lead
+    if not search_result["found"]:
+        data = {
+            "contact_name": contact or "Unknown",
+            "company_name": company or "Unknown",
+            "status": entities.get("stage") or "new",
+            "source": "agent",
+            "owner": "unassigned",
+            "deal_value": entities.get("budget"),
+            "note": entities.get("next_action"),
+        }
+        return create_lead(data, db)
+
+    # Exactly one match — return it
+    if search_result["count"] == 1:
+        lead = search_result["leads"][0]
+        return {
+            "status": "found",
+            "message": f"Lead already exists for {lead['contact_name']} at {lead['company_name']}",
+            "lead": lead,
+        }
+
+    # Multiple matches — ask clarification
+    leads_summary = "\n".join(
+        f"- {l['contact_name']} at {l['company_name']} (status: {l['status']})"
+        for l in search_result["leads"]
+    )
+
+    question = chat_with_gpt(
+        f"Multiple leads found for '{query}':\n{leads_summary}\n"
+        f"Ask the user ONE short clarification question to identify the right lead."
+    )
+
+    return {
+        "status": "clarification_needed",
+        "message": question,
+        "leads": search_result["leads"],
+    }
