@@ -2,6 +2,7 @@ from app.llm.openai_client import chat_with_gpt
 from app.agents.intent import detect_intent
 from app.agents.extract import extract_entities
 from app.agents.match import match_or_create_lead
+from app.agents.validate import validate_entities
 from app.db.models import Base
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -48,3 +49,10 @@ result2 = match_or_create_lead(entities, db)
 print("Second call (should detect duplicate):", json.dumps(result2, indent=2, default=str))
 
 db.close()
+
+# AGENT-05: Validation Workflow
+print("\n=== AGENT-05: Validation Workflow ===")
+print("Valid:          ", validate_entities({"contact": "John", "company": "Acme", "stage": "proposal"}, current_stage="qualified"))
+print("Missing field:  ", validate_entities({"company": "Acme", "stage": "proposal"}, current_stage="qualified"))
+print("Bad transition: ", validate_entities({"contact": "John", "company": "Acme", "stage": "won"}, current_stage="new"))
+print("Final stage:    ", validate_entities({"contact": "John", "company": "Acme", "stage": "qualified"}, current_stage="won"))
