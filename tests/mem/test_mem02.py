@@ -1,4 +1,4 @@
-from app.agents.memory import ConversationContextManager
+from app.memory.memory import ConversationContextManager
 
 ctx = ConversationContextManager()
 
