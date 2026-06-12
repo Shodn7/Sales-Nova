@@ -77,6 +77,40 @@ def validate_deal_value(data: dict) -> dict:
     return {"valid": True, "errors": []}
 
 
+def validate_followup_date(data: dict) -> dict:
+    """
+    VAL-04: Validate follow-up date format and logic.
+    - due_date must exist
+    - must be a valid date format (YYYY-MM-DD)
+    - must not be in the past
+    """
+    from datetime import date
+
+    errors = []
+
+    due_date = data.get("due_date")
+    if not due_date:
+        errors.append("Follow-up date is required")
+    else:
+        if isinstance(due_date, str):
+            try:
+                parsed = date.fromisoformat(due_date)
+                if parsed < date.today():
+                    errors.append(f"Follow-up date '{due_date}' is in the past")
+            except ValueError:
+                errors.append(f"Invalid date format '{due_date}'. Use YYYY-MM-DD")
+        elif isinstance(due_date, date):
+            if due_date < date.today():
+                errors.append(f"Follow-up date is in the past")
+        else:
+            errors.append("Follow-up date must be a string (YYYY-MM-DD) or date object")
+
+    if errors:
+        return {"valid": False, "errors": errors}
+
+    return {"valid": True, "errors": []}
+
+
 VALID_TRANSITIONS = {
     "new":         ["qualified", "lost"],
     "qualified":   ["proposal", "lost"],

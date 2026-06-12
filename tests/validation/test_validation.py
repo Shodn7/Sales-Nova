@@ -1,4 +1,4 @@
-from app.validation.validate import validate_entities, validate_required_fields, validate_deal_value
+from app.validation.validate import validate_entities, validate_required_fields, validate_deal_value, validate_followup_date
 
 # === VAL-01: Base Validation ===
 print("=== VAL-01: Base Validation ===")
@@ -81,4 +81,25 @@ assert d6["valid"] == False
 print("Empty data:", d6)
 
 print("\nVAL-03 passed ✅")
+
+# === VAL-04: Validate Follow-Up Dates ===
+print("\n=== VAL-04: Validate Follow-Up Dates ===")
+
+f1 = validate_followup_date({"due_date": "2026-12-01"})
+assert f1["valid"] == True
+print("Valid date:", f1)
+
+f2 = validate_followup_date({"due_date": "2020-01-01"})
+assert f2["valid"] == False
+print("Past date:", f2)
+
+f3 = validate_followup_date({"due_date": "not-a-date"})
+assert f3["valid"] == False
+print("Invalid format:", f3)
+
+f4 = validate_followup_date({})
+assert f4["valid"] == False
+print("Missing date:", f4)
+
+print("\nVAL-04 passed ✅")
 print("\nAll validation tests passed ✅")
