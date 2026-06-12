@@ -1,5 +1,7 @@
 from app.memory.state import SessionState
 from app.memory.memory import ConversationContextManager
+from app.tools.notes_tools import save_note, get_notes
+from app.db.database import SessionLocal
 import json
 
 # === MEM-01: Session State ===
@@ -49,4 +51,26 @@ print(f"No context - Resolved: {resolved}")
 assert resolved == msg
 
 print("\nMEM-02 passed ✅")
+
+# === MEM-03: Lead Notes Memory ===
+print("\n=== MEM-03: Lead Notes Memory ===")
+db = SessionLocal()
+
+r1 = save_note(1, "Client requested a demo next week", db)
+print("Save note 1:", r1["saved"], "-", r1["note"])
+
+r2 = save_note(1, "Budget approved at 50K", db)
+print("Save note 2:", r2["saved"], "-", r2["note"])
+
+notes = get_notes(1, db)
+print(f"Retrieved {notes['count']} notes:")
+for n in notes["notes"]:
+    print(f"  - {n['note']}")
+
+db.close()
+assert r1["saved"] == True
+assert r2["saved"] == True
+assert notes["found"] == True
+
+print("\nMEM-03 passed ✅")
 print("\nAll memory tests passed ✅")
