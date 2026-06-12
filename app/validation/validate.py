@@ -40,6 +40,43 @@ def validate_required_fields(data: dict, field_type: str = "lead") -> dict:
     return {"valid": True, "field_type": field_type, "errors": []}
 
 
+VALID_DEAL_STAGES = ["open", "won", "lost"]
+
+
+def validate_deal_value(data: dict) -> dict:
+    """
+    VAL-03: Validate deal value format.
+    - value must exist, be a number, and be greater than 0
+    - stage must be one of: open, won, lost
+    - probability must be between 0.0 and 1.0 if provided
+    """
+    errors = []
+
+    value = data.get("value")
+    if value is None:
+        errors.append("Deal value is required")
+    elif not isinstance(value, (int, float)):
+        errors.append("Deal value must be a number")
+    elif value <= 0:
+        errors.append("Deal value must be greater than 0")
+
+    stage = data.get("stage")
+    if stage and stage not in VALID_DEAL_STAGES:
+        errors.append(f"Invalid deal stage '{stage}'. Allowed: {VALID_DEAL_STAGES}")
+
+    probability = data.get("probability")
+    if probability is not None:
+        if not isinstance(probability, (int, float)):
+            errors.append("Probability must be a number")
+        elif not (0.0 <= probability <= 1.0):
+            errors.append("Probability must be between 0.0 and 1.0")
+
+    if errors:
+        return {"valid": False, "errors": errors}
+
+    return {"valid": True, "errors": []}
+
+
 VALID_TRANSITIONS = {
     "new":         ["qualified", "lost"],
     "qualified":   ["proposal", "lost"],

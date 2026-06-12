@@ -1,4 +1,4 @@
-from app.validation.validate import validate_entities, validate_required_fields
+from app.validation.validate import validate_entities, validate_required_fields, validate_deal_value
 
 # === VAL-01: Base Validation ===
 print("=== VAL-01: Base Validation ===")
@@ -52,4 +52,33 @@ assert r7["valid"] == False
 print("Task missing due_date:", r7)
 
 print("\nVAL-02 passed ✅")
+
+# === VAL-03: Deal Value Format ===
+print("\n=== VAL-03: Validate Deal Value Format ===")
+
+d1 = validate_deal_value({"value": 5000, "stage": "open", "probability": 0.5})
+assert d1["valid"] == True
+print("Valid deal:", d1)
+
+d2 = validate_deal_value({"value": -100, "stage": "open"})
+assert d2["valid"] == False
+print("Negative value:", d2)
+
+d3 = validate_deal_value({"value": "abc", "stage": "open"})
+assert d3["valid"] == False
+print("Non-number value:", d3)
+
+d4 = validate_deal_value({"value": 5000, "stage": "invalid"})
+assert d4["valid"] == False
+print("Invalid stage:", d4)
+
+d5 = validate_deal_value({"value": 5000, "stage": "open", "probability": 1.5})
+assert d5["valid"] == False
+print("Bad probability:", d5)
+
+d6 = validate_deal_value({})
+assert d6["valid"] == False
+print("Empty data:", d6)
+
+print("\nVAL-03 passed ✅")
 print("\nAll validation tests passed ✅")
