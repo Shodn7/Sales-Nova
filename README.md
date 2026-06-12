@@ -16,10 +16,15 @@ Sales-Nova/
 │   │   ├── intent.py               # AGENT-02: Classify user intent
 │   │   ├── extract.py              # AGENT-03: Extract CRM entities from text
 │   │   ├── match.py                # AGENT-04: Lead matching & duplicate detection
-│   │   ├── validate.py             # AGENT-05: Validate fields & stage transitions
 │   │   ├── approval.py             # AGENT-06: Approval workflow before DB write
 │   │   ├── router.py               # AGENT-07: Route intent to correct tool
 │   │   └── graph.py                # AGENT-08: LangGraph full agent pipeline
+│   │
+│   ├── validation/                 # Validation logic (VAL-01 to VAL-04)
+│   │   └── validate.py             # VAL-01: Base validation
+│   │                               # VAL-02: Required fields (lead, deal, task)
+│   │                               # VAL-03: Deal value format
+│   │                               # VAL-04: Follow-up date validation
 │   │
 │   ├── memory/                     # Session & conversation memory (MEM-01 to MEM-06)
 │   │   ├── state.py                # MEM-01: Session state (current_lead, pending_update, etc.)
@@ -47,8 +52,10 @@ Sales-Nova/
 ├── tests/
 │   ├── agents/
 │   │   └── test_agents.py          # Tests for AGENT-01 to AGENT-08
-│   └── mem/
-│       └── test_memory.py          # Tests for MEM-01 to MEM-06
+│   ├── mem/
+│   │   └── test_memory.py          # Tests for MEM-01 to MEM-06
+│   └── validation/
+│       └── test_validation.py      # Tests for VAL-01 to VAL-04
 │
 ├── generate_data.py                # Seed 215,000 records into the database
 ├── test.py                         # Quick manual test for all agents
@@ -88,6 +95,9 @@ PYTHONPATH=. python tests/agents/test_agents.py
 
 # Test all memory (MEM-01 to MEM-06)
 PYTHONPATH=. python tests/mem/test_memory.py
+
+# Test all validation (VAL-01 to VAL-04)
+PYTHONPATH=. python tests/validation/test_validation.py
 ```
 
 ---
