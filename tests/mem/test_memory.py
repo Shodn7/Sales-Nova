@@ -113,4 +113,26 @@ print(f"Turn 3 - 'send him' resolved to: {r_send}")
 assert "Ahmed" in r_send or "GulfTech" in r_send, "Context not retained!"
 
 print("\nMEM-05 passed ✅")
+
+# === MEM-06: Store Pending Update State ===
+print("\n=== MEM-06: Store Pending Update State ===")
+session2 = SessionState()
+
+session2.set_lead({"contact": "Ahmed", "company": "GulfTech", "status": "new"})
+session2.set_pending_update({"stage": "qualified", "budget": 20000})
+
+print("Pending update:", session2.pending_update)
+assert session2.pending_update["stage"] == "qualified"
+assert session2.pending_update["budget"] == 20000
+
+# Simulate approval — clear pending after applying
+session2.set_approval_state({"approved": True, "changes": session2.pending_update})
+print("Approval state:", session2.approval_state)
+assert session2.approval_state["approved"] == True
+
+session2.set_pending_update(None)
+print("After apply — pending update:", session2.pending_update)
+assert session2.pending_update is None
+
+print("\nMEM-06 passed ✅")
 print("\nAll memory tests passed ✅")
