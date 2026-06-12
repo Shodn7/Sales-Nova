@@ -1,0 +1,7 @@
+python-dotenv
+langchain-community
+langchain-core
+langchain-openai
+langchain-text-splitters
+faiss-cpu
+openai
