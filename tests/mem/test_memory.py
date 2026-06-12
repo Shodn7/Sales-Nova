@@ -94,4 +94,23 @@ assert summaries["found"] == True
 
 db.close()
 print("\nMEM-04 passed ✅")
+
+# === MEM-05: Memory Tests - Context Retention ===
+print("\n=== MEM-05: Memory Tests ===")
+ctx2 = ConversationContextManager()
+
+# Turn 1: mention Ahmed
+ctx2.set_lead({"contact": "Ahmed", "company": "GulfTech", "status": "new"})
+print("Turn 1 - Lead set: Ahmed from GulfTech")
+
+# Turn 2: follow-up without naming him
+r_move = ctx2.resolve("move him to qualified")
+print(f"Turn 2 - 'move him' resolved to: {r_move}")
+assert "Ahmed" in r_move or "GulfTech" in r_move, "Context not retained!"
+
+r_send = ctx2.resolve("send him the proposal")
+print(f"Turn 3 - 'send him' resolved to: {r_send}")
+assert "Ahmed" in r_send or "GulfTech" in r_send, "Context not retained!"
+
+print("\nMEM-05 passed ✅")
 print("\nAll memory tests passed ✅")
