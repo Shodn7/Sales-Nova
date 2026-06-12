@@ -1,5 +1,45 @@
 REQUIRED_FIELDS = ["contact", "company"]
 
+LEAD_REQUIRED_FIELDS = {
+    "contact": "Contact name is required",
+    "company": "Company name is required",
+}
+
+DEAL_REQUIRED_FIELDS = {
+    "value":    "Deal value is required",
+    "stage":    "Deal stage is required",
+}
+
+TASK_REQUIRED_FIELDS = {
+    "title":    "Task title is required",
+    "due_date": "Task due date is required",
+}
+
+
+def validate_required_fields(data: dict, field_type: str = "lead") -> dict:
+    """
+    VAL-02: Validate required fields for lead, deal, or task.
+    field_type: 'lead', 'deal', or 'task'
+    """
+    field_map = {
+        "lead": LEAD_REQUIRED_FIELDS,
+        "deal": DEAL_REQUIRED_FIELDS,
+        "task": TASK_REQUIRED_FIELDS,
+    }
+
+    required = field_map.get(field_type, LEAD_REQUIRED_FIELDS)
+    errors = []
+
+    for field, message in required.items():
+        if not data.get(field):
+            errors.append(message)
+
+    if errors:
+        return {"valid": False, "field_type": field_type, "errors": errors}
+
+    return {"valid": True, "field_type": field_type, "errors": []}
+
+
 VALID_TRANSITIONS = {
     "new":         ["qualified", "lost"],
     "qualified":   ["proposal", "lost"],
