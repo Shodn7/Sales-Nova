@@ -4,7 +4,7 @@ from langgraph.graph import StateGraph, END
 from app.agents.intent import detect_intent
 from app.agents.extract import extract_entities
 from app.agents.match import match_or_create_lead
-from app.agents.validate import validate_entities
+from app.validation.validate import validate_entities
 from app.agents.router import route_action
 from app.db.database import SessionLocal
 

@@ -2,7 +2,7 @@ from app.llm.openai_client import chat_with_gpt
 from app.agents.intent import detect_intent
 from app.agents.extract import extract_entities
 from app.agents.match import match_or_create_lead
-from app.agents.validate import validate_entities
+from app.validation.validate import validate_entities
 from app.db.models import Base
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
