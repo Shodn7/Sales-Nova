@@ -1,6 +1,7 @@
 from app.memory.state import SessionState
 from app.memory.memory import ConversationContextManager
 from app.tools.notes_tools import save_note, get_notes
+from app.tools.summary_tools import save_summary, get_summaries
 from app.db.database import SessionLocal
 import json
 
@@ -73,4 +74,24 @@ assert r2["saved"] == True
 assert notes["found"] == True
 
 print("\nMEM-03 passed ✅")
+
+# === MEM-04: Meeting & Email Summaries ===
+print("\n=== MEM-04: Meeting & Email Summaries ===")
+r3 = save_summary(1, "meeting", "Discussed enterprise plan, client ready to move forward", db)
+print("Save meeting:", r3["saved"], "-", r3["summary"])
+
+r4 = save_summary(1, "email", "Sent proposal PDF, awaiting response by Friday", db)
+print("Save email:  ", r4["saved"], "-", r4["summary"])
+
+summaries = get_summaries(1, db)
+print(f"Retrieved {summaries['count']} summaries:")
+for s in summaries["summaries"]:
+    print(f"  [{s['type']}] {s['summary']}")
+
+assert r3["saved"] == True
+assert r4["saved"] == True
+assert summaries["found"] == True
+
+db.close()
+print("\nMEM-04 passed ✅")
 print("\nAll memory tests passed ✅")
