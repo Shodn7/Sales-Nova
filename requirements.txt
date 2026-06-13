@@ -1,7 +1,14 @@
+streamlit
 python-dotenv
+psycopg2-binary
+sqlalchemy
+pandas
+
+langchain
 langchain-community
-langchain-core
 langchain-openai
 langchain-text-splitters
+langgraph
 faiss-cpu
 openai
+tiktoken
