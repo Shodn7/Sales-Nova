@@ -18,7 +18,7 @@ Sales-Nova/
 │   │   ├── match.py                # AGENT-04: Lead matching & duplicate detection
 │   │   ├── approval.py             # AGENT-06: Approval workflow before DB write
 │   │   ├── router.py               # AGENT-07: Route intent to correct tool
-│   │   └── graph.py                # AGENT-08: LangGraph full agent pipeline
+│   │   └── graph.py                # AGENT-08: LangGraph full agent pipeline (RAG connected)
 │   │
 │   ├── validation/                 # Validation logic (VAL-01 to VAL-04)
 │   │   └── validate.py             # VAL-01: Base validation
@@ -40,7 +40,8 @@ Sales-Nova/
 │   │   ├── lead_history.py         # TOOL-07: Full lead history
 │   │   ├── notes_tools.py          # MEM-03: Save & retrieve lead notes
 │   │   ├── summary_tools.py        # MEM-04: Save & retrieve meeting/email summaries
-│   │   └── dashboard_metrics.py    # Pipeline & funnel metrics
+│   │   ├── dashboard_metrics.py    # Pipeline & funnel metrics
+│   │   └── rag_tools.py            # RAG-05: RAG retrieval tool (FAISS + OpenAI embeddings)
 │   │
 │   ├── workflow/
 │   │   └── approval.py             # Interactive approve/reject before DB write
@@ -48,6 +49,19 @@ Sales-Nova/
 │   └── db/                         # Database (DB-01 to DB-05)
 │       ├── database.py             # SQLAlchemy engine & session setup
 │       └── models.py               # Models: Company, Contact, Lead, Deal, Activity, Task, StageHistory
+│
+├── data/
+│   └── knowledge_base/             # RAG knowledge base (RAG-01 to RAG-04)
+│       ├── 01_sales_playbook.txt         # RAG-01: Sales rules & next actions
+│       ├── 02_sales_process_documentation.txt
+│       ├── 03_lead_qualification_criteria.txt  # RAG-02: Lead qualification rules
+│       ├── 04_deal_stage_definitions.txt       # RAG-03: Deal stage definitions
+│       ├── 05_pricing_policy.txt
+│       ├── 06_product_service_catalog.txt
+│       ├── 07_email_templates.txt              # RAG-04: Email templates
+│       ├── 08_proposal_templates.txt           # RAG-04: Proposal templates
+│       ├── 09_crm_data_dictionary.txt
+│       └── 10_historical_sales_notes.txt
 │
 ├── tests/
 │   ├── agents/
@@ -72,7 +86,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # 2. Install dependencies
-pip install openai python-dotenv sqlalchemy langgraph
+pip install openai python-dotenv sqlalchemy langgraph langchain langchain-community langchain-openai faiss-cpu
 
 # 3. Create .env file
 echo "OPENAI_API_KEY=your_key_here" > .env
@@ -115,7 +129,7 @@ search_node       → Match existing leads or detect duplicates
     ↓
 validation_node   → Check required fields & valid stage transitions
     ↓
-rag_node          → Retrieve sales rules (RAG-05 - coming soon)
+rag_node          → Retrieve sales rules from knowledge base (RAG-05)
     ↓
 approval_node     → Show proposed changes, ask approve/reject
     ↓
@@ -123,6 +137,18 @@ commit_node       → Write to database
     ↓
 Response
 ```
+
+---
+
+## RAG Knowledge Base (RAG-01 to RAG-04)
+
+| File | Content |
+|------|---------|
+| `01_sales_playbook.txt` | Sales rules, follow-up rules, objection handling |
+| `03_lead_qualification_criteria.txt` | Qualified lead definition, buying signals |
+| `04_deal_stage_definitions.txt` | Stage definitions & transition rules |
+| `07_email_templates.txt` | Email templates for all sales scenarios |
+| `08_proposal_templates.txt` | Proposal structure & templates |
 
 ---
 
