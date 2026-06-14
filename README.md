@@ -13,12 +13,12 @@ Sales-Nova/
 │   │   └── openai_client.py        # Centralized GPT calls via chat_with_gpt()
 │   │
 │   ├── agents/                     # AI agent logic (AGENT-02 to AGENT-08)
-│   │   ├── intent.py               # AGENT-02: Classify user intent
-│   │   ├── extract.py              # AGENT-03: Extract CRM entities from text
-│   │   ├── match.py                # AGENT-04: Lead matching & duplicate detection
+│   │   ├── intent.py               # AGENT-02: Classify user intent (with few-shot examples)
+│   │   ├── extract.py              # AGENT-03: Extract CRM entities from text (with few-shot examples)
+│   │   ├── match.py                # AGENT-04: Lead matching & duplicate detection (with few-shot examples)
 │   │   ├── approval.py             # AGENT-06: Approval workflow before DB write
-│   │   ├── router.py               # AGENT-07: Route intent to correct tool
-│   │   └── graph.py                # AGENT-08: LangGraph full agent pipeline (RAG connected)
+│   │   ├── router.py               # AGENT-07: Route intent to correct tool (with examples)
+│   │   └── graph.py                # AGENT-08: LangGraph full pipeline — manager agent (RAG connected)
 │   │
 │   ├── validation/                 # Validation logic (VAL-01 to VAL-04)
 │   │   └── validate.py             # VAL-01: Base validation
@@ -68,8 +68,11 @@ Sales-Nova/
 │   │   └── test_agents.py          # Tests for AGENT-01 to AGENT-08
 │   ├── mem/
 │   │   └── test_memory.py          # Tests for MEM-01 to MEM-06
-│   └── validation/
-│       └── test_validation.py      # Tests for VAL-01 to VAL-04
+│   ├── validation/
+│   │   └── test_validation.py      # Tests for VAL-01 to VAL-04
+│   ├── int/
+│   │   └── test_db_tools.py        # INT-01: Database <-> Tools integration tests
+│   └── test_rag.py                 # RAG-06 & TEST-04: RAG retrieval relevance tests
 │
 ├── generate_data.py                # Seed 215,000 records into the database
 ├── test.py                         # Quick manual test for all agents
@@ -112,31 +115,59 @@ PYTHONPATH=. python tests/mem/test_memory.py
 
 # Test all validation (VAL-01 to VAL-04)
 PYTHONPATH=. python tests/validation/test_validation.py
+
+# Test RAG retrieval relevance (RAG-06, TEST-04)
+PYTHONPATH=. python tests/test_rag.py
+
+# Test DB <-> Tools integration (INT-01)
+PYTHONPATH=. python tests/int/test_db_tools.py
 ```
 
 ---
 
-## Agent Pipeline (AGENT-08 - LangGraph)
+## Agent Pipeline (AGENT-08 - Manager Agent)
+
+AGENT-08 is the **manager agent** — it does not call the LLM directly. It controls the order every other agent runs and routes the state between them using LangGraph.
 
 ```
 User Input
     ↓
-intake_node       → Detect intent (create/search/update/report/email)
+intake_node       → AGENT-02: Detect intent (create/search/update/report/email)
     ↓
-extract_node      → Extract entities (contact, company, budget, stage...)
+extract_node      → AGENT-03: Extract entities (contact, company, budget, stage...)
     ↓
-search_node       → Match existing leads or detect duplicates
+search_node       → AGENT-04: Match existing leads or detect duplicates
     ↓
-validation_node   → Check required fields & valid stage transitions
+    ├── search/report intent → skip to commit
+    └── create/update intent → continue
     ↓
-rag_node          → Retrieve sales rules from knowledge base (RAG-05)
+validation_node   → AGENT-05: Check required fields & valid stage transitions
     ↓
-approval_node     → Show proposed changes, ask approve/reject
+    ├── validation fails → END (return error)
+    ├── clarification needed → clarify_node → END
+    └── valid → continue
     ↓
-commit_node       → Write to database
+rag_node          → RAG-05: Retrieve sales rules from knowledge base
+    ↓
+approval_node     → AGENT-06: Show proposed changes, ask approve/reject
+    ↓
+commit_node       → AGENT-07: Route to correct tool and write to DB
     ↓
 Response
 ```
+
+---
+
+## Few-Shot Examples (Hallucination Reduction)
+
+Each agent prompt includes 2–3 examples to reduce hallucinations:
+
+| Agent | Examples Cover |
+|-------|---------------|
+| AGENT-02 Intent | All 6 intents: create, search, update, email, report, unknown |
+| AGENT-03 Extract | Clear input, activity log, ambiguous budget ("around 50k") |
+| AGENT-04 Match | Duplicate clarification with name/company variations |
+| AGENT-07 Router | Intent → tool mapping for create, search, update |
 
 ---
 
