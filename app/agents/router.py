@@ -10,6 +10,11 @@ from app.tools.dashboard_metrics import get_dashboard_metrics
 def route_action(intent: str, entities: dict, db) -> dict:
     """
     Map validated intent + entities to the correct tool and arguments.
+
+    Examples:
+    - intent="create", entities={"contact": "Sara", "company": "TechCorp", "budget": 15000} → create_lead()
+    - intent="search", entities={"company": "Acme"} → search_lead("Acme")
+    - intent="update", entities={"deal_id": 5, "stage": "negotiation"} → update_deal(5, ...)
     """
 
     if intent == "create":

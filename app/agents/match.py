@@ -47,7 +47,11 @@ def match_or_create_lead(entities: dict, db):
 
     question = chat_with_gpt(
         f"Multiple leads found for '{query}':\n{leads_summary}\n"
-        f"Ask the user ONE short clarification question to identify the right lead."
+        f"Ask the user ONE short clarification question to identify the right lead.\n\n"
+        f"Examples:\n"
+        f"- Found: Sara at TechCorp (new), Sara at GlobalBank (proposal) → Ask: 'Did you mean Sara at TechCorp or Sara at GlobalBank?'\n"
+        f"- Found: Ahmed (new), Ahmed (closed-won) → Ask: 'Is this Ahmed the active lead or the closed deal?'\n"
+        f"- Found: Mona at Acme (proposal), Mona at Acme (negotiation) → Ask: 'Which Mona deal are you referring to — the proposal or the negotiation stage?'"
     )
 
     return {

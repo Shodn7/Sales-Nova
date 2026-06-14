@@ -10,6 +10,14 @@ Rules:
 - Reply with only the intent word, nothing else.
 - If unsure, reply with: unknown
 
+Examples:
+User: "Add a new lead, Sara from TechCorp, budget 20k" → create
+User: "Find all leads from Acme" → search
+User: "Move Sara's deal to negotiation stage" → update
+User: "Send a follow-up email to the client" → email
+User: "Show me this month's pipeline report" → report
+User: "What do you think about the weather?" → unknown
+
 User message: "{user_input}"
 """
     result = chat_with_gpt(prompt).strip().lower()

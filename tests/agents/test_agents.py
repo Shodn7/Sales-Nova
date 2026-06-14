@@ -83,8 +83,10 @@ print("AGENT-06 passed ✅ (interactive — test manually with: python -c \"from
 
 # === AGENT-07: Tool Routing ===
 print("=== AGENT-07: Tool Routing ===")
+import time
 db2 = SessionLocal()
-r_create = route_action("create", {"contact": "TestUser_07", "company": "TestCorp_07", "stage": "new"}, db2)
+unique = str(int(time.time()))
+r_create = route_action("create", {"contact": f"TestUser_07_{unique}", "company": f"TestCorp_07_{unique}", "stage": "new"}, db2)
 print("Create:", r_create)
 assert r_create.get("created") == True
 
