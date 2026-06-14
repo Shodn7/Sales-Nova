@@ -6,11 +6,20 @@ import streamlit as st
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
+from langchain_openai import ChatOpenAI
+
+from app.tools.rag_tools import (
+    search_sales_knowledge,
+    search_lead_qualification_knowledge,
+    search_deal_management_knowledge,
+    search_followup_knowledge,
+    search_reporting_knowledge,
+)
 
 
 load_dotenv()
-DATABASE_URL = os.getenv("DATABASE_URL")
 
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 st.set_page_config(
     page_title="Sales Nova CRM",
@@ -18,31 +27,8 @@ st.set_page_config(
     layout="wide",
 )
 
-st.markdown(
-    """
-    <style>
-    .agent-card {
-        padding: 14px;
-        border-radius: 12px;
-        background-color: #eef4ff;
-        margin-bottom: 10px;
-        font-weight: 600;
-    }
-    .active-agent {
-        padding: 14px;
-        border-radius: 12px;
-        background-color: #d8f5df;
-        margin-bottom: 10px;
-        font-weight: 700;
-        border: 1px solid #55b96b;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
 st.title("📈 Sales Nova CRM")
-st.caption("Manager Agent + PostgreSQL CRM + RAG + Memory")
+st.caption("AI CRM Assistant powered by Manager Agent, PostgreSQL, RAG, Memory, and LLM")
 
 
 @st.cache_resource
@@ -50,7 +36,16 @@ def get_engine():
     if not DATABASE_URL:
         st.error("DATABASE_URL is missing in .env")
         st.stop()
+
     return create_engine(DATABASE_URL)
+
+
+@st.cache_resource
+def get_llm():
+    return ChatOpenAI(
+        model="gpt-4o-mini",
+        temperature=0.2,
+    )
 
 
 def read_query(query: str, params: dict | None = None) -> pd.DataFrame:
@@ -75,6 +70,7 @@ def get_count(table_name: str) -> int:
 
 def get_pipeline_value() -> float:
     deals_df = read_query("SELECT * FROM deals")
+
     if deals_df.empty:
         return 0
 
@@ -91,8 +87,10 @@ def get_pending_approvals() -> int:
         FROM approvals
         WHERE status = 'pending'
     """)
+
     if df.empty:
         return 0
+
     return int(df.iloc[0]["count"])
 
 
@@ -114,36 +112,112 @@ def detect_agent(user_input: str) -> str:
     return "CRM Agent"
 
 
+def run_rag_for_agent(agent_name: str, user_message: str) -> str:
+    if agent_name == "Lead Qualification Agent":
+        return search_lead_qualification_knowledge.invoke({"query": user_message})
+
+    if agent_name == "Deal Management Agent":
+        return search_deal_management_knowledge.invoke({"query": user_message})
+
+    if agent_name == "Follow-up Agent":
+        return search_followup_knowledge.invoke({"query": user_message})
+
+    if agent_name == "Reporting Agent":
+        return search_reporting_knowledge.invoke({"query": user_message})
+
+    return search_sales_knowledge.invoke({"query": user_message})
+
+
+def extract_sources(rag_result: str) -> list[str]:
+    sources = []
+
+    for line in rag_result.splitlines():
+        if line.startswith("Source:"):
+            source = line.replace("Source:", "").strip()
+            if source not in sources:
+                sources.append(source)
+
+    return sources
+
+
+def get_crm_context() -> str:
+    leads_count = get_count("leads")
+    deals_count = get_count("deals")
+    pending_approvals = get_pending_approvals()
+    pipeline_value = get_pipeline_value()
+
+    return f"""
+CRM database summary:
+- Total leads: {leads_count}
+- Total deals: {deals_count}
+- Pending approvals: {pending_approvals}
+- Pipeline value: {pipeline_value}
+"""
+
+
+def get_memory_context() -> str:
+    messages = st.session_state.get("messages", [])[-6:]
+
+    memory_lines = []
+    for message in messages:
+        memory_lines.append(f"{message['role']}: {message['content']}")
+
+    return "\n".join(memory_lines)
+
+
 def run_manager_agent(user_message: str) -> dict:
     selected_agent = detect_agent(user_message)
 
-    sources = []
-    if selected_agent == "Lead Qualification Agent":
-        sources = ["03_lead_qualification_criteria.txt", "01_sales_playbook.txt"]
-    elif selected_agent == "Deal Management Agent":
-        sources = ["04_deal_stage_definitions.txt", "05_pricing_policy.txt"]
-    elif selected_agent == "Follow-up Agent":
-        sources = ["07_email_templates.txt", "08_proposal_templates.txt"]
-    elif selected_agent == "Reporting Agent":
-        sources = ["09_crm_data_dictionary.txt", "10_historical_sales_notes.txt"]
+    rag_context = run_rag_for_agent(selected_agent, user_message)
+    sources = extract_sources(rag_context)
+
+    crm_context = get_crm_context()
+    memory_context = get_memory_context()
+
+    prompt = f"""
+You are Sales Nova, an AI-powered CRM assistant.
+
+You have a Manager Agent that routes requests to specialist agents.
+
+User request:
+{user_message}
+
+Selected specialist agent:
+{selected_agent}
+
+Conversation memory:
+{memory_context}
+
+CRM database context:
+{crm_context}
+
+Retrieved RAG knowledge:
+{rag_context}
+
+Instructions:
+- Answer as Sales Nova CRM assistant.
+- Be clear and useful.
+- If the request is about CRM data, mention what CRM data is available.
+- If the request depends on knowledge base rules, use the RAG knowledge.
+- Do not invent policies or database records.
+- If information is missing, say what is missing.
+"""
+
+    llm_response = get_llm().invoke(prompt).content
 
     return {
         "agent": selected_agent,
-        "action": "Routed by Manager Agent",
-        "response": (
-            f"The Manager Agent analyzed your request and routed it to the "
-            f"**{selected_agent}**. In the final integration, this step will call "
-            f"the correct SQL tools, RAG tools, and memory."
-        ),
+        "action": "Manager Agent routed request and generated response using LLM",
+        "response": llm_response,
         "sources": sources,
     }
 
 
-if "active_agent" not in st.session_state:
-    st.session_state.active_agent = "Manager Agent"
-
 if "messages" not in st.session_state:
     st.session_state.messages = []
+
+if "active_agent" not in st.session_state:
+    st.session_state.active_agent = "Manager Agent"
 
 
 with st.sidebar:
@@ -160,15 +234,9 @@ with st.sidebar:
 
     for agent in agents:
         if agent == st.session_state.active_agent:
-            st.markdown(
-                f"<div class='active-agent'>🟢 {agent} ⚡ Active</div>",
-                unsafe_allow_html=True,
-            )
+            st.success(f"🟢 {agent} ⚡ Active")
         else:
-            st.markdown(
-                f"<div class='agent-card'>⚪ {agent}</div>",
-                unsafe_allow_html=True,
-            )
+            st.info(f"⚪ {agent}")
 
     st.divider()
 
@@ -176,79 +244,111 @@ with st.sidebar:
         st.rerun()
 
 
-st.markdown("### CRM Overview")
+st.markdown("### 📊 Database Overview")
 
-metric1, metric2, metric3, metric4 = st.columns(4)
+overview_data = {
+    "Metric": [
+        "Total Leads",
+        "Total Deals",
+        "Pending Approvals",
+        "Pipeline Value",
+    ],
+    "Value": [
+        get_count("leads"),
+        get_count("deals"),
+        get_pending_approvals(),
+        f"{get_pipeline_value():,.0f}",
+    ],
+}
 
-metric1.metric("Leads", get_count("leads"))
-metric2.metric("Deals", get_count("deals"))
-metric3.metric("Pending Approvals", get_pending_approvals())
-metric4.metric("Pipeline Value", f"{get_pipeline_value():,.0f}")
+overview_df = pd.DataFrame(overview_data)
+st.dataframe(overview_df, use_container_width=True, hide_index=True)
+
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Leads", get_count("leads"))
+col2.metric("Deals", get_count("deals"))
+col3.metric("Pending Approvals", get_pending_approvals())
+col4.metric("Pipeline Value", f"{get_pipeline_value():,.0f}")
 
 st.divider()
 
 
-tab_chat, tab_approvals, tab_history, tab_pipeline = st.tabs(
-    [
-        "💬 Chat Interface",
-        "✅ Approval Screen",
-        "👤 Lead History",
-        "📊 Pipeline Dashboard",
-    ]
-)
+st.markdown("## 💬 Sales Nova Assistant")
 
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
 
-with tab_chat:
-    st.subheader("💬 UI-01 - Streamlit Chat Interface")
+user_input = st.chat_input("Ask Sales Nova about leads, deals, approvals, follow-ups, or reports...")
 
-    for message in st.session_state.messages:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+if user_input:
+    st.session_state.messages.append({"role": "user", "content": user_input})
 
-    user_input = st.chat_input("Ask Sales Nova to manage leads, deals, follow-ups, or reports...")
+    with st.chat_message("user"):
+        st.markdown(user_input)
 
-    if user_input:
-        st.session_state.messages.append({"role": "user", "content": user_input})
+    with st.spinner("Manager Agent is routing and generating response..."):
+        result = run_manager_agent(user_input)
 
-        with st.chat_message("user"):
-            st.markdown(user_input)
+    st.session_state.active_agent = result["agent"]
 
-        with st.spinner("Manager Agent is routing the request..."):
-            result = run_manager_agent(user_input)
-
-        st.session_state.active_agent = result["agent"]
-
-        response = f"""
+    response = f"""
 ### 🧠 Agent Routing
 
-`Manager Agent`  
-⬇️  
+`Manager Agent`
+⬇️
 `{result["agent"]}`
 
 **Action:** {result["action"]}
 
+---
+
 {result["response"]}
 """
 
-        st.session_state.messages.append({"role": "assistant", "content": response})
+    st.session_state.messages.append({"role": "assistant", "content": response})
 
-        with st.chat_message("assistant"):
-            st.markdown(response)
+    with st.chat_message("assistant"):
+        st.markdown(response)
 
-            with st.expander("📚 RAG Sources Used"):
-                sources = result.get("sources", [])
-                if sources:
-                    for source in sources:
-                        st.write(f"✅ {source}")
-                else:
-                    st.write("No RAG sources used for this request.")
+        with st.expander("📚 RAG Sources Used"):
+            if result["sources"]:
+                for source in result["sources"]:
+                    st.write(f"✅ {source}")
+            else:
+                st.write("No RAG sources used.")
 
-        st.rerun()
+    st.rerun()
+
+
+st.divider()
+
+st.markdown("## 📊 Live Pipeline Overview")
+
+deals_df = read_query("""
+    SELECT *
+    FROM deals
+    ORDER BY created_at DESC
+""")
+
+if deals_df.empty:
+    st.info("No deals found.")
+else:
+    if "stage" in deals_df.columns:
+        stage_counts = deals_df["stage"].value_counts().reset_index()
+        stage_counts.columns = ["stage", "count"]
+        st.bar_chart(stage_counts.set_index("stage"))
+    else:
+        st.warning("No stage column found in deals table.")
+
+    st.dataframe(deals_df, use_container_width=True)
+
+
+tab_approvals, tab_history = st.tabs(["✅ Approvals", "👤 Lead History"])
 
 
 with tab_approvals:
-    st.subheader("✅ UI-02 - Approval Screen")
-    st.caption("Review CRM actions before they are executed.")
+    st.subheader("✅ Approval Screen")
 
     approvals_df = read_query("""
         SELECT *
@@ -264,9 +364,9 @@ with tab_approvals:
 
         approval_id = st.number_input("Approval ID", min_value=1, step=1)
 
-        col1, col2 = st.columns(2)
+        col_a, col_b = st.columns(2)
 
-        with col1:
+        with col_a:
             if st.button("✅ Approve"):
                 execute_query(
                     """
@@ -279,7 +379,7 @@ with tab_approvals:
                 st.success("Request approved.")
                 st.rerun()
 
-        with col2:
+        with col_b:
             if st.button("❌ Reject"):
                 execute_query(
                     """
@@ -294,7 +394,7 @@ with tab_approvals:
 
 
 with tab_history:
-    st.subheader("👤 UI-03 - Lead History Screen")
+    st.subheader("👤 Lead History")
 
     leads_df = read_query("""
         SELECT id, name, company, email, status
@@ -350,44 +450,3 @@ with tab_history:
             st.info("No related deals found.")
         else:
             st.dataframe(related_deals_df, use_container_width=True)
-
-
-with tab_pipeline:
-    st.subheader("📊 UI-04 - Pipeline Dashboard Screen")
-
-    deals_df = read_query("""
-        SELECT *
-        FROM deals
-        ORDER BY created_at DESC
-    """)
-
-    if deals_df.empty:
-        st.info("No deals found.")
-    else:
-        total_deals = len(deals_df)
-
-        value_column = None
-        for col in ["value", "amount", "deal_value", "estimated_value"]:
-            if col in deals_df.columns:
-                value_column = col
-                break
-
-        total_value = deals_df[value_column].fillna(0).sum() if value_column else 0
-        active_stages = deals_df["stage"].nunique() if "stage" in deals_df.columns else 0
-
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Total Deals", total_deals)
-        c2.metric("Pipeline Value", f"{total_value:,.0f}")
-        c3.metric("Active Stages", active_stages)
-
-        st.markdown("### Deals by Stage")
-
-        if "stage" in deals_df.columns:
-            stage_counts = deals_df["stage"].value_counts().reset_index()
-            stage_counts.columns = ["stage", "count"]
-            st.bar_chart(stage_counts.set_index("stage"))
-        else:
-            st.warning("No stage column found in deals table.")
-
-        st.markdown("### Pipeline Table")
-        st.dataframe(deals_df, use_container_width=True)
