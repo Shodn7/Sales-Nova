@@ -6,6 +6,7 @@ from app.agents.extract import extract_entities
 from app.agents.match import match_or_create_lead
 from app.validation.validate import validate_entities
 from app.agents.router import route_action
+from app.tools.rag_tools import search_knowledge
 from app.db.database import SessionLocal
 
 
@@ -51,8 +52,8 @@ def validation_node(state: AgentState) -> AgentState:
 
 
 def rag_node(state: AgentState) -> AgentState:
-    # Placeholder — will be connected to RAG-05 when available
-    state["rag_context"] = None
+    query = state.get("user_input", "")
+    state["rag_context"] = search_knowledge(query, k=2)
     return state
 
 
