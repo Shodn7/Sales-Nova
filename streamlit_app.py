@@ -146,12 +146,46 @@ def get_crm_context() -> str:
     pending_approvals = get_pending_approvals()
     pipeline_value = get_pipeline_value()
 
+    # Lowest deal by value
+    lowest_deal_df = read_query("""
+        SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
+               companies.name AS company_name
+        FROM deals
+        JOIN leads ON deals.lead_id = leads.id
+        JOIN companies ON leads.company_id = companies.id
+        ORDER BY deals.value ASC
+        LIMIT 1
+    """)
+
+    # Highest deal by value
+    highest_deal_df = read_query("""
+        SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
+               companies.name AS company_name
+        FROM deals
+        JOIN leads ON deals.lead_id = leads.id
+        JOIN companies ON leads.company_id = companies.id
+        ORDER BY deals.value DESC
+        LIMIT 1
+    """)
+
+    lowest = ""
+    if not lowest_deal_df.empty:
+        r = lowest_deal_df.iloc[0]
+        lowest = f"Deal ID: {r['id']}, Company: {r['company_name']}, Value: {r['value']:,.0f}, Stage: {r['stage']}, Close Date: {r['expected_close_date']}"
+
+    highest = ""
+    if not highest_deal_df.empty:
+        r = highest_deal_df.iloc[0]
+        highest = f"Deal ID: {r['id']}, Company: {r['company_name']}, Value: {r['value']:,.0f}, Stage: {r['stage']}, Close Date: {r['expected_close_date']}"
+
     return f"""
 CRM database summary:
 - Total leads: {leads_count}
 - Total deals: {deals_count}
 - Pending approvals: {pending_approvals}
-- Pipeline value: {pipeline_value}
+- Pipeline value: {pipeline_value:,.0f}
+- Lowest deal by value: {lowest}
+- Highest deal by value: {highest}
 """
 
 
@@ -300,19 +334,7 @@ if user_input:
 
     st.session_state.active_agent = result["agent"]
 
-    response = f"""
-### 🧠 Agent Routing
-
-`Manager Agent`
-⬇️
-`{result["agent"]}`
-
-**Action:** {result["action"]}
-
----
-
-{result["response"]}
-"""
+    response = result["response"]
 
     st.session_state.messages.append({"role": "assistant", "content": response})
 
