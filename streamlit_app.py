@@ -209,7 +209,8 @@ WRITE_KEYWORDS   = ["add", "create", "new lead", "insert", "update", "move", "ch
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
 DIRECT_DB_TRIGGERS = ["last deal", "lowest deal", "highest deal", "show deal", "show me deal",
-                      "last lead", "lowest lead", "highest lead", "show lead", "show me lead"]
+                      "last lead", "lowest lead", "highest lead", "show lead", "show me lead",
+                      "lead id", "deal id"]
 
 
 def classify_message(user_message: str) -> str:
@@ -349,7 +350,33 @@ def handle_direct_db(user_message: str) -> str:
             return "No deals found in the database."
         return f"📋 **Highest Deal by Value:**\n\n{format_deal_row(df.iloc[0])}"
 
-    return "Please specify: last deal, lowest deal, highest deal, or deal ID."
+    # Show specific lead by ID
+    lead_id_match = re.search(r'lead\s+id\s*[:#]?\s*(\d+)', msg)
+    if lead_id_match:
+        lead_id = int(lead_id_match.group(1))
+        df = read_query("""
+            SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+                   contacts.name AS contact_name, companies.name AS company_name
+            FROM leads
+            JOIN contacts  ON leads.contact_id  = contacts.id
+            JOIN companies ON leads.company_id = companies.id
+            WHERE leads.id = :id
+        """, {"id": lead_id})
+        if df.empty:
+            return f"❌ Lead ID {lead_id} not found. It may have been deleted or does not exist."
+        r = df.iloc[0]
+        return (
+            f"👤 **Lead ID {lead_id} Details:**\n\n"
+            f"- **Contact:** {r['contact_name']}\n"
+            f"- **Company:** {r['company_name']}\n"
+            f"- **Status:** {r['status']}\n"
+            f"- **Source:** {r['source']}\n"
+            f"- **Owner:** {r['owner']}\n"
+            f"- **Created At:** {r['created_at']}\n\n"
+            f"Would you like to view activities, deals, or tasks for this lead?"
+        )
+
+    return "Please specify what to show — last deal, lowest deal, highest deal, deal ID, or lead ID."
 
 
 def run_manager_agent(user_message: str) -> dict:
