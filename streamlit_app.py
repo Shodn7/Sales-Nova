@@ -210,7 +210,7 @@ DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
 DIRECT_DB_TRIGGERS = ["last deal", "lowest deal", "highest deal", "show deal", "show me deal",
                       "last lead", "lowest lead", "highest lead", "show lead", "show me lead",
-                      "lead id", "deal id"]
+                      "lead id", "deal id", "activities", "activity", "show tasks", "show notes"]
 
 
 def classify_message(user_message: str) -> str:
@@ -218,8 +218,9 @@ def classify_message(user_message: str) -> str:
     greetings  = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
     smalltalk  = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
     crm_keywords = ["lead", "deal", "contact", "company", "pipeline", "report", "stage", "email",
-                    "follow", "budget", "proposal", "qualify", "value", "task", "activity", "dashboard",
-                    "last", "lowest", "highest", "retrieve", "get", "show", "find", "list"]
+                    "follow", "budget", "proposal", "qualify", "value", "task", "activity", "activities",
+                    "dashboard", "last", "lowest", "highest", "retrieve", "get", "show", "find", "list",
+                    "history", "note", "notes", "summary", "deals", "leads", "tasks"]
 
     # Direct DB lookups — no LLM needed
     if any(t in msg for t in DIRECT_DB_TRIGGERS):
@@ -365,6 +366,7 @@ def handle_direct_db(user_message: str) -> str:
         if df.empty:
             return f"❌ Lead ID {lead_id} not found. It may have been deleted or does not exist."
         r = df.iloc[0]
+        st.session_state["last_lead_id"] = lead_id
         return (
             f"👤 **Lead ID {lead_id} Details:**\n\n"
             f"- **Contact:** {r['contact_name']}\n"
@@ -373,10 +375,43 @@ def handle_direct_db(user_message: str) -> str:
             f"- **Source:** {r['source']}\n"
             f"- **Owner:** {r['owner']}\n"
             f"- **Created At:** {r['created_at']}\n\n"
-            f"Would you like to view activities, deals, or tasks for this lead?"
+            f"Type **activities**, **tasks**, or **deals** to see more details."
         )
 
-    return "Please specify what to show — last deal, lowest deal, highest deal, deal ID, or lead ID."
+    # Activities / tasks / deals for last viewed lead
+    last_lead_id = st.session_state.get("last_lead_id")
+    if any(w in msg for w in ["activit", "task", "note", "deal"]) and last_lead_id:
+        if "activit" in msg or "note" in msg:
+            df = read_query("""
+                SELECT activity_type, note, created_at FROM activities
+                WHERE lead_id = :id ORDER BY created_at DESC LIMIT 10
+            """, {"id": last_lead_id})
+            if df.empty:
+                return f"No activities found for Lead ID {last_lead_id}."
+            rows = "\n".join(f"- **{r['activity_type']}**: {r['note']} _(_{r['created_at']}_)_" for _, r in df.iterrows())
+            return f"📋 **Activities for Lead ID {last_lead_id}:**\n\n{rows}"
+
+        if "task" in msg:
+            df = read_query("""
+                SELECT title, status, due_date FROM tasks
+                WHERE lead_id = :id ORDER BY due_date ASC LIMIT 10
+            """, {"id": last_lead_id})
+            if df.empty:
+                return f"No tasks found for Lead ID {last_lead_id}."
+            rows = "\n".join(f"- **{r['title']}** — {r['status']} (due: {r['due_date']})" for _, r in df.iterrows())
+            return f"✅ **Tasks for Lead ID {last_lead_id}:**\n\n{rows}"
+
+        if "deal" in msg:
+            df = read_query("""
+                SELECT id, value, stage, expected_close_date FROM deals
+                WHERE lead_id = :id ORDER BY id DESC LIMIT 10
+            """, {"id": last_lead_id})
+            if df.empty:
+                return f"No deals found for Lead ID {last_lead_id}."
+            rows = "\n".join(f"- Deal ID {r['id']}: ${float(r['value']):,.0f} — {r['stage']}" for _, r in df.iterrows())
+            return f"💼 **Deals for Lead ID {last_lead_id}:**\n\n{rows}"
+
+    return "Please specify what to show — last deal, lowest deal, highest deal, deal ID, lead ID, or type 'activities' / 'tasks' after viewing a lead."
 
 
 def run_manager_agent(user_message: str) -> dict:
@@ -624,9 +659,13 @@ st.divider()
 st.markdown("## 📊 Live Pipeline Overview")
 
 deals_df = read_query("""
-    SELECT *
+    SELECT deals.id, deals.value, deals.stage, deals.probability, deals.expected_close_date,
+           companies.name AS company_name
     FROM deals
-    ORDER BY created_at DESC
+    JOIN leads ON deals.lead_id = leads.id
+    JOIN companies ON leads.company_id = companies.id
+    ORDER BY deals.id DESC
+    LIMIT 100
 """)
 
 if deals_df.empty:
@@ -695,9 +734,12 @@ with tab_history:
     st.subheader("👤 Lead History")
 
     leads_df = read_query("""
-        SELECT id, name, company, email, status
+        SELECT leads.id, contacts.name, companies.name AS company, leads.status, leads.owner
         FROM leads
-        ORDER BY created_at DESC
+        JOIN contacts  ON leads.contact_id  = contacts.id
+        JOIN companies ON leads.company_id = companies.id
+        ORDER BY leads.id DESC
+        LIMIT 200
     """)
 
     if leads_df.empty:
