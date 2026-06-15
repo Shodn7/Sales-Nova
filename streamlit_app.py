@@ -205,17 +205,30 @@ NON_CRM_RESPONSES = {
     "offtopic": "I can only assist with CRM tasks — leads, deals, pipeline, and follow-ups. Please ask a CRM-related question.",
 }
 
+WRITE_KEYWORDS  = ["add", "create", "new lead", "insert", "update", "move", "change stage"]
+DELETE_KEYWORDS = ["delete", "remove", "drop"]
+CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
+
+
 def classify_message(user_message: str) -> str:
     msg = user_message.lower().strip()
-    greetings = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
-    smalltalk = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
+    greetings  = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
+    smalltalk  = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
     crm_keywords = ["lead", "deal", "contact", "company", "pipeline", "report", "stage", "email",
-                    "follow", "budget", "proposal", "qualify", "value", "task", "activity", "dashboard"]
+                    "follow", "budget", "proposal", "qualify", "value", "task", "activity", "dashboard",
+                    "last", "lowest", "highest", "retrieve", "get", "show", "find", "list"]
 
+    # Never block confirmations — they continue the previous action
+    if any(msg == c or msg.startswith(c) for c in CONFIRM_KEYWORDS):
+        return "confirm"
     if any(msg == g or msg.startswith(g) for g in greetings):
         return "greeting"
     if any(s in msg for s in smalltalk):
         return "smalltalk"
+    if any(k in msg for k in DELETE_KEYWORDS):
+        return "delete"
+    if any(k in msg for k in WRITE_KEYWORDS):
+        return "write"
     if not any(k in msg for k in crm_keywords):
         return "offtopic"
     return "crm"
@@ -223,11 +236,57 @@ def classify_message(user_message: str) -> str:
 
 def needs_rag(agent_name: str, user_message: str) -> bool:
     msg = user_message.lower()
-    # Skip RAG for pure database lookups — save API calls
-    db_only = ["lowest", "highest", "total", "count", "how many", "show me", "list", "find", "search"]
+    db_only = ["lowest", "highest", "total", "count", "how many", "show me", "list", "find", "search",
+               "last", "latest", "retrieve", "get"]
     if any(w in msg for w in db_only) and agent_name in ("CRM Agent", "Reporting Agent"):
         return False
     return True
+
+
+def handle_delete(user_message: str) -> str:
+    msg = user_message.lower()
+
+    # Delete deal
+    if "deal" in msg:
+        if "last" in msg or "latest" in msg:
+            df = read_query("SELECT id FROM deals ORDER BY id DESC LIMIT 1")
+            if df.empty:
+                return "No deals found to delete."
+            deal_id = int(df.iloc[0]["id"])
+            execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
+            return f"✅ Deal ID {deal_id} has been deleted from the database."
+
+        # Try to find deal ID mentioned in message
+        import re
+        ids = re.findall(r'\b\d+\b', msg)
+        if ids:
+            deal_id = int(ids[0])
+            execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
+            return f"✅ Deal ID {deal_id} has been deleted from the database."
+
+        return "Please specify which deal to delete — say 'delete deal ID 123' or 'delete the last deal'."
+
+    # Delete lead
+    if "lead" in msg:
+        ids = re.findall(r'\b\d+\b', msg)
+        if ids:
+            lead_id = int(ids[0])
+            execute_query("DELETE FROM leads WHERE id = :id", {"id": lead_id})
+            return f"✅ Lead ID {lead_id} has been deleted from the database."
+        return "Please specify which lead to delete — say 'delete lead ID 123'."
+
+    return "Please specify what to delete — a deal or a lead, with its ID."
+
+
+def handle_confirm(user_message: str) -> str:
+    # Check session for a pending delete action
+    pending = st.session_state.get("pending_action")
+    if pending and pending.get("type") == "delete_deal":
+        deal_id = pending["deal_id"]
+        execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
+        st.session_state["pending_action"] = None
+        return f"✅ Deal ID {deal_id} has been permanently deleted from the database."
+    return "No pending action to confirm. What would you like to do?"
 
 
 def run_manager_agent(user_message: str) -> dict:
@@ -373,25 +432,48 @@ if user_input:
     with st.chat_message("user"):
         st.markdown(user_input)
 
-    with st.spinner("Manager Agent is routing and generating response..."):
-        result = run_manager_agent(user_input)
-
-    st.session_state.active_agent = result["agent"]
-
-    response = result["response"]
-
-    st.session_state.messages.append({"role": "assistant", "content": response})
+    msg_type = classify_message(user_input)
 
     with st.chat_message("assistant"):
+        with st.spinner("Processing..."):
+
+            if msg_type == "delete":
+                # Ask for confirmation before deleting
+                msg = user_input.lower()
+                if "last" in msg and "deal" in msg:
+                    df = read_query("SELECT id, value, stage FROM deals ORDER BY id DESC LIMIT 1")
+                    if not df.empty:
+                        r = df.iloc[0]
+                        st.session_state["pending_action"] = {"type": "delete_deal", "deal_id": int(r["id"])}
+                        response = f"⚠️ You are about to delete **Deal ID {r['id']}** (Value: {r['value']:,.0f}, Stage: {r['stage']}). Type **confirm** to proceed or **cancel** to stop."
+                    else:
+                        response = "No deals found to delete."
+                else:
+                    response = handle_delete(user_input)
+
+            elif msg_type == "confirm":
+                response = handle_confirm(user_input)
+
+            elif msg_type == "write":
+                from app.agents.graph import run_agent
+                agent_result = run_agent(user_input)
+                if agent_result.get("created"):
+                    response = f"✅ Done! Lead created — ID: `{agent_result.get('lead_id')}`"
+                elif agent_result.get("status") == "validation_error":
+                    response = "⚠️ Validation failed: " + ", ".join(agent_result.get("errors", []))
+                else:
+                    response = str(agent_result)
+
+            elif msg_type in ("greeting", "smalltalk", "offtopic"):
+                response = NON_CRM_RESPONSES[msg_type]
+
+            else:
+                result = run_manager_agent(user_input)
+                response = result["response"]
+
         st.markdown(response)
 
-        with st.expander("📚 RAG Sources Used"):
-            if result["sources"]:
-                for source in result["sources"]:
-                    st.write(f"✅ {source}")
-            else:
-                st.write("No RAG sources used.")
-
+    st.session_state.messages.append({"role": "assistant", "content": response})
     st.rerun()
 
 
