@@ -17,7 +17,7 @@ def match_or_create_lead(entities: dict, db):
 
     search_result = search_lead(query, db)
 
-    # No match — create new lead
+    # No match at all — create new lead
     if not search_result["found"]:
         data = {
             "contact_name": contact or "Unknown",
@@ -30,32 +30,55 @@ def match_or_create_lead(entities: dict, db):
         }
         return create_lead(data, db)
 
-    # Exactly one match — return it
-    if search_result["count"] == 1:
-        lead = search_result["leads"][0]
+    # Filter matches to same company only (if company was provided)
+    all_leads = search_result["leads"]
+    if company:
+        same_company = [
+            l for l in all_leads
+            if company.lower() in l["company_name"].lower()
+        ]
+    else:
+        same_company = all_leads
+
+    # No match in same company — safe to create
+    if not same_company:
+        data = {
+            "contact_name": contact or "Unknown",
+            "company_name": company or "Unknown",
+            "status": entities.get("stage") or "new",
+            "source": "agent",
+            "owner": "unassigned",
+            "deal_value": entities.get("budget"),
+            "note": entities.get("next_action"),
+        }
+        return create_lead(data, db)
+
+    # Exactly one match in same company — duplicate
+    if len(same_company) == 1:
+        lead = same_company[0]
         return {
             "status": "found",
             "message": f"Lead already exists for {lead['contact_name']} at {lead['company_name']}",
             "lead": lead,
         }
 
-    # Multiple matches — ask clarification
+    # Multiple matches in same company — ask clarification
     leads_summary = "\n".join(
         f"- {l['contact_name']} at {l['company_name']} (status: {l['status']})"
-        for l in search_result["leads"]
+        for l in same_company
     )
 
     question = chat_with_gpt(
         f"Multiple leads found for '{query}':\n{leads_summary}\n"
         f"Ask the user ONE short clarification question to identify the right lead.\n\n"
         f"Examples:\n"
-        f"- Found: Sara at TechCorp (new), Sara at GlobalBank (proposal) → Ask: 'Did you mean Sara at TechCorp or Sara at GlobalBank?'\n"
+        f"- Found: Sara at TechCorp (new), Sara at TechCorp (proposal) → Ask: 'Did you mean the active Sara lead or the proposal stage one?'\n"
         f"- Found: Ahmed (new), Ahmed (closed-won) → Ask: 'Is this Ahmed the active lead or the closed deal?'\n"
-        f"- Found: Mona at Acme (proposal), Mona at Acme (negotiation) → Ask: 'Which Mona deal are you referring to — the proposal or the negotiation stage?'"
+        f"- Found: Mona at Acme (proposal), Mona at Acme (negotiation) → Ask: 'Which Mona deal — proposal or negotiation stage?'"
     )
 
     return {
         "status": "clarification_needed",
         "message": question,
-        "leads": search_result["leads"],
+        "leads": same_company,
     }
