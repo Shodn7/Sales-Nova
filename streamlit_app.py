@@ -103,7 +103,7 @@ def detect_agent(user_input: str) -> str:
     if any(word in text_input for word in ["deal", "stage", "pricing", "discount", "proposal"]):
         return "Deal Management Agent"
 
-    if any(word in text_input for word in ["email", "follow up", "follow-up", "message"]):
+    if any(word in text_input for word in ["email", "follow up", "follow-up", "message", "template", "write"]):
         return "Follow-up Agent"
 
     if any(word in text_input for word in ["report", "pipeline", "analytics", "dashboard"]):
@@ -339,7 +339,8 @@ Response rules:
 - For CRM questions: reference the live database numbers above.
 - For sales strategy questions: use the RAG knowledge base above.
 - Never invent leads, deals, or policies that are not in the context.
-- If something is missing, tell the user exactly what information you need.
+- If an email or follow-up template is available in RAG, use it directly — do not ask for more info.
+- If something critical is missing (like a client name for a specific email), ask for only that one thing.
 - End every response with a clear next action or question to move the sales process forward.
 
 Examples of professional responses:
@@ -458,18 +459,66 @@ if user_input:
                 from app.agents.graph import run_agent
                 agent_result = run_agent(user_input)
                 if agent_result.get("created"):
-                    response = f"✅ Done! Lead created — ID: `{agent_result.get('lead_id')}`"
+                    response = (
+                        f"✅ **Lead created successfully.**\n\n"
+                        f"- **Lead ID:** {agent_result.get('lead_id')}\n"
+                        f"- **Status:** {agent_result.get('status', 'new')}\n\n"
+                        f"What would you like to do next — add a deal, log an activity, or schedule a follow-up?"
+                    )
+                elif agent_result.get("created") == False:
+                    response = (
+                        f"⚠️ **Lead already exists.**\n\n"
+                        f"{agent_result.get('message')}\n\n"
+                        f"- **Existing Lead ID:** {agent_result.get('lead_id')}\n\n"
+                        f"Would you like to update this lead or view its history?"
+                    )
+                elif agent_result.get("status") == "clarification_needed":
+                    response = (
+                        f"🤔 **Multiple matches found.**\n\n"
+                        f"{agent_result.get('message')}\n\n"
+                        f"Please clarify which lead you mean, or provide the company name to narrow it down."
+                    )
                 elif agent_result.get("status") == "validation_error":
-                    response = "⚠️ Validation failed: " + ", ".join(agent_result.get("errors", []))
+                    errors = "\n".join(f"- {e}" for e in agent_result.get("errors", []))
+                    response = f"⚠️ **Validation failed:**\n\n{errors}"
                 else:
-                    response = str(agent_result)
+                    response = (
+                        f"✅ **Action completed.**\n\n"
+                        f"{agent_result.get('message', str(agent_result))}"
+                    )
 
             elif msg_type in ("greeting", "smalltalk", "offtopic"):
                 response = NON_CRM_RESPONSES[msg_type]
 
             else:
-                result = run_manager_agent(user_input)
-                response = result["response"]
+                # For "show deal ID X" — check DB directly first
+                import re
+                deal_id_match = re.search(r'deal\s+id\s+(\d+)', user_input.lower())
+                if deal_id_match:
+                    deal_id = int(deal_id_match.group(1))
+                    df = read_query("""
+                        SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
+                               companies.name AS company_name
+                        FROM deals
+                        JOIN leads ON deals.lead_id = leads.id
+                        JOIN companies ON leads.company_id = companies.id
+                        WHERE deals.id = :id
+                    """, {"id": deal_id})
+                    if df.empty:
+                        response = f"❌ **Deal ID {deal_id} not found.** It may have been deleted or does not exist."
+                    else:
+                        r = df.iloc[0]
+                        response = (
+                            f"📋 **Deal ID {deal_id} Details:**\n\n"
+                            f"- **Company:** {r['company_name']}\n"
+                            f"- **Value:** ${r['value']:,.0f}\n"
+                            f"- **Stage:** {r['stage']}\n"
+                            f"- **Close Date:** {r['expected_close_date']}\n\n"
+                            f"Would you like to update this deal or log an activity?"
+                        )
+                else:
+                    result = run_manager_agent(user_input)
+                    response = result["response"]
 
         st.markdown(response)
 
