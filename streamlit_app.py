@@ -205,9 +205,11 @@ NON_CRM_RESPONSES = {
     "offtopic": "I can only assist with CRM tasks — leads, deals, pipeline, and follow-ups. Please ask a CRM-related question.",
 }
 
-WRITE_KEYWORDS  = ["add", "create", "new lead", "insert", "update", "move", "change stage"]
-DELETE_KEYWORDS = ["delete", "remove", "drop"]
+WRITE_KEYWORDS   = ["add", "create", "new lead", "insert", "update", "move", "change stage"]
+DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
+DIRECT_DB_TRIGGERS = ["last deal", "lowest deal", "highest deal", "show deal", "show me deal",
+                      "last lead", "lowest lead", "highest lead", "show lead", "show me lead"]
 
 
 def classify_message(user_message: str) -> str:
@@ -218,6 +220,9 @@ def classify_message(user_message: str) -> str:
                     "follow", "budget", "proposal", "qualify", "value", "task", "activity", "dashboard",
                     "last", "lowest", "highest", "retrieve", "get", "show", "find", "list"]
 
+    # Direct DB lookups — no LLM needed
+    if any(t in msg for t in DIRECT_DB_TRIGGERS):
+        return "direct_db"
     # Never block confirmations — they continue the previous action
     if any(msg == c or msg.startswith(c) for c in CONFIRM_KEYWORDS):
         return "confirm"
@@ -279,14 +284,72 @@ def handle_delete(user_message: str) -> str:
 
 
 def handle_confirm(user_message: str) -> str:
-    # Check session for a pending delete action
     pending = st.session_state.get("pending_action")
     if pending and pending.get("type") == "delete_deal":
         deal_id = pending["deal_id"]
         execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
         st.session_state["pending_action"] = None
         return f"✅ Deal ID {deal_id} has been permanently deleted from the database."
-    return "No pending action to confirm. What would you like to do?"
+    # No pending action — treat as agreement, continue last context
+    last = st.session_state.get("last_db_result")
+    if last:
+        return last
+    return "What would you like to do? You can show deals, leads, reports, or add/delete records."
+
+
+def format_deal_row(r) -> str:
+    return (
+        f"- **Deal ID:** {r['id']}\n"
+        f"- **Company:** {r['company_name']}\n"
+        f"- **Value:** ${float(r['value']):,.0f}\n"
+        f"- **Stage:** {r['stage']}\n"
+        f"- **Close Date:** {r['expected_close_date'] or 'Not set'}"
+    )
+
+
+def handle_direct_db(user_message: str) -> str:
+    msg = user_message.lower()
+    import re
+
+    deal_query = """
+        SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
+               companies.name AS company_name
+        FROM deals
+        JOIN leads ON deals.lead_id = leads.id
+        JOIN companies ON leads.company_id = companies.id
+    """
+
+    # Show specific deal by ID
+    id_match = re.search(r'deal\s+id\s+(\d+)', msg)
+    if id_match:
+        deal_id = int(id_match.group(1))
+        df = read_query(deal_query + " WHERE deals.id = :id", {"id": deal_id})
+        if df.empty:
+            return f"❌ Deal ID {deal_id} not found. It may have been deleted."
+        return f"📋 **Deal ID {deal_id}:**\n\n{format_deal_row(df.iloc[0])}"
+
+    # Last deal
+    if "last deal" in msg:
+        df = read_query(deal_query + " ORDER BY deals.id DESC LIMIT 1")
+        if df.empty:
+            return "No deals found in the database."
+        return f"📋 **Last Deal:**\n\n{format_deal_row(df.iloc[0])}"
+
+    # Lowest deal
+    if "lowest deal" in msg:
+        df = read_query(deal_query + " ORDER BY deals.value ASC LIMIT 1")
+        if df.empty:
+            return "No deals found in the database."
+        return f"📋 **Lowest Deal by Value:**\n\n{format_deal_row(df.iloc[0])}"
+
+    # Highest deal
+    if "highest deal" in msg:
+        df = read_query(deal_query + " ORDER BY deals.value DESC LIMIT 1")
+        if df.empty:
+            return "No deals found in the database."
+        return f"📋 **Highest Deal by Value:**\n\n{format_deal_row(df.iloc[0])}"
+
+    return "Please specify: last deal, lowest deal, highest deal, or deal ID."
 
 
 def run_manager_agent(user_message: str) -> dict:
@@ -438,7 +501,10 @@ if user_input:
     with st.chat_message("assistant"):
         with st.spinner("Processing..."):
 
-            if msg_type == "delete":
+            if msg_type == "direct_db":
+                response = handle_direct_db(user_input)
+
+            elif msg_type == "delete":
                 # Ask for confirmation before deleting
                 msg = user_input.lower()
                 if "last" in msg and "deal" in msg:
