@@ -235,12 +235,12 @@ def classify_message(user_message: str) -> str:
 
 
 def needs_rag(agent_name: str, user_message: str) -> bool:
-    msg = user_message.lower()
-    db_only = ["lowest", "highest", "total", "count", "how many", "show me", "list", "find", "search",
-               "last", "latest", "retrieve", "get"]
-    if any(w in msg for w in db_only) and agent_name in ("CRM Agent", "Reporting Agent"):
-        return False
-    return True
+    # These agents always need RAG — their answers depend on the knowledge base
+    always_rag = {"CRM Agent", "Lead Qualification Agent", "Follow-up Agent", "Deal Management Agent"}
+    if agent_name in always_rag:
+        return True
+    # Reporting Agent — pure DB numbers, no knowledge base needed
+    return False
 
 
 def handle_delete(user_message: str) -> str:
