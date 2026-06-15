@@ -199,11 +199,55 @@ def get_memory_context() -> str:
     return "\n".join(memory_lines)
 
 
+NON_CRM_RESPONSES = {
+    "greeting": "Welcome to SalesNova. How can I help you today — leads, deals, reports, or follow-ups?",
+    "smalltalk": "I'm your CRM assistant. I can help with leads, deals, pipeline reports, and follow-ups. What do you need?",
+    "offtopic": "I can only assist with CRM tasks — leads, deals, pipeline, and follow-ups. Please ask a CRM-related question.",
+}
+
+def classify_message(user_message: str) -> str:
+    msg = user_message.lower().strip()
+    greetings = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
+    smalltalk = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
+    crm_keywords = ["lead", "deal", "contact", "company", "pipeline", "report", "stage", "email",
+                    "follow", "budget", "proposal", "qualify", "value", "task", "activity", "dashboard"]
+
+    if any(msg == g or msg.startswith(g) for g in greetings):
+        return "greeting"
+    if any(s in msg for s in smalltalk):
+        return "smalltalk"
+    if not any(k in msg for k in crm_keywords):
+        return "offtopic"
+    return "crm"
+
+
+def needs_rag(agent_name: str, user_message: str) -> bool:
+    msg = user_message.lower()
+    # Skip RAG for pure database lookups — save API calls
+    db_only = ["lowest", "highest", "total", "count", "how many", "show me", "list", "find", "search"]
+    if any(w in msg for w in db_only) and agent_name in ("CRM Agent", "Reporting Agent"):
+        return False
+    return True
+
+
 def run_manager_agent(user_message: str) -> dict:
+    msg_type = classify_message(user_message)
+    if msg_type in NON_CRM_RESPONSES:
+        return {
+            "agent": "Manager Agent",
+            "action": "instant response — no API call",
+            "response": NON_CRM_RESPONSES[msg_type],
+            "sources": [],
+        }
+
     selected_agent = detect_agent(user_message)
 
-    rag_context = run_rag_for_agent(selected_agent, user_message)
-    sources = extract_sources(rag_context)
+    if needs_rag(selected_agent, user_message):
+        rag_context = run_rag_for_agent(selected_agent, user_message)
+        sources = extract_sources(rag_context)
+    else:
+        rag_context = "Not needed for this query."
+        sources = []
 
     crm_context = get_crm_context()
     memory_context = get_memory_context()
