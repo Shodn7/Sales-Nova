@@ -13,6 +13,8 @@ from app.tools.report_tools import (
     monthly_performance_summary,
     owner_performance,
     stale_deals,
+    sales_velocity,
+    lead_source_performance,
 )
 from app.agents.manager_summary import generate_manager_summary
 
@@ -185,5 +187,47 @@ def test_stale_deals():
             assert "days_overdue" in deal
             assert deal["days_overdue"] > 0
         print(f"[PASS] stale_deals — {result['stale_deal_count']} overdue deals")
+    finally:
+        db.close()
+
+
+def test_sales_velocity():
+    db = SessionLocal()
+    try:
+        result = sales_velocity(db)
+        assert "won" in result
+        assert "lost" in result
+
+        for key in ("won", "lost"):
+            assert "count" in result[key]
+            assert "avg_days" in result[key]
+            assert "median_days" in result[key]
+            assert result[key]["count"] >= 0
+            assert result[key]["avg_days"] >= 0
+            assert result[key]["median_days"] >= 0
+        print(f"[PASS] sales_velocity — won={result['won']}, lost={result['lost']}")
+    finally:
+        db.close()
+
+
+def test_lead_source_performance():
+    db = SessionLocal()
+    try:
+        result = lead_source_performance(db)
+        assert "lead_source_performance" in result
+
+        rows = result["lead_source_performance"]
+        assert len(rows) > 0
+        for row in rows:
+            assert "source" in row
+            assert "total_leads" in row
+            assert "won_count" in row
+            assert "won_value" in row
+            assert "conversion_rate" in row
+            assert 0 <= row["conversion_rate"] <= 1
+
+        values = [row["won_value"] for row in rows]
+        assert values == sorted(values, reverse=True)
+        print(f"[PASS] lead_source_performance — {len(rows)} sources")
     finally:
         db.close()

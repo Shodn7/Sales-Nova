@@ -267,3 +267,80 @@ def stale_deals(db: Session):
         "stale_deal_count": len(deals),
         "stale_deals":      deals,
     }
+
+
+def sales_velocity(db: Session):
+    """
+    Returns average and median days from lead creation to deal close
+    (won or lost), based on Lead.created_at -> Deal.expected_close_date.
+    Note: expected_close_date is the planned close date, used here as the
+    closest available proxy for actual close time since deals have no
+    separate closed_at field.
+    """
+
+    closed_deals = (
+        db.query(Lead.created_at, Deal.expected_close_date, Deal.stage)
+        .join(Deal, Deal.lead_id == Lead.id)
+        .filter(Deal.stage.in_(["won", "lost"]), Deal.expected_close_date.isnot(None))
+        .all()
+    )
+
+    durations = {"won": [], "lost": []}
+    for created_at, close_date, stage in closed_deals:
+        days = (close_date - created_at.date()).days
+        if days >= 0:
+            durations[stage].append(days)
+
+    def stats(days_list):
+        if not days_list:
+            return {"count": 0, "avg_days": 0.0, "median_days": 0.0}
+        sorted_days = sorted(days_list)
+        n = len(sorted_days)
+        median = sorted_days[n // 2] if n % 2 else (sorted_days[n // 2 - 1] + sorted_days[n // 2]) / 2
+        return {
+            "count":        n,
+            "avg_days":     round(sum(sorted_days) / n, 1),
+            "median_days":  round(median, 1),
+        }
+
+    return {
+        "won":  stats(durations["won"]),
+        "lost": stats(durations["lost"]),
+    }
+
+
+def lead_source_performance(db: Session):
+    """
+    Returns lead count, won deal count, won value, and conversion rate
+    per lead source (call, email, referral, etc.).
+    """
+
+    lead_counts = (
+        db.query(Lead.source, func.count(Lead.id))
+        .group_by(Lead.source)
+        .all()
+    )
+
+    won_stats = (
+        db.query(Lead.source, func.count(Deal.id), func.sum(Deal.value))
+        .join(Deal, Deal.lead_id == Lead.id)
+        .filter(Deal.stage == "won")
+        .group_by(Lead.source)
+        .all()
+    )
+    won_map = {source: (count, round(value or 0.0, 2)) for source, count, value in won_stats}
+
+    sources = []
+    for source, total_leads in lead_counts:
+        won_count, won_value = won_map.get(source, (0, 0.0))
+        sources.append({
+            "source":           source,
+            "total_leads":      total_leads,
+            "won_count":        won_count,
+            "won_value":        won_value,
+            "conversion_rate":  round(won_count / total_leads, 4) if total_leads else 0.0,
+        })
+
+    sources.sort(key=lambda s: s["won_value"], reverse=True)
+
+    return {"lead_source_performance": sources}
