@@ -94,3 +94,91 @@ def dashboard_metrics(db: Session):
         },
         "total_pipeline_value": pipeline["total_pipeline_value"],
     }
+
+
+def conversion_rate(db: Session):
+    """
+    Returns the win rate among closed leads: won / (won + lost).
+    Unlike funnel_metrics' won_rate (won / all leads), this only
+    considers leads that have reached a final, closed stage.
+    """
+
+    stage_counts = (
+        db.query(Lead.status, func.count(Lead.id))
+        .group_by(Lead.status)
+        .all()
+    )
+    counts_map = {status: count for status, count in stage_counts}
+
+    won_count = counts_map.get("won", 0)
+    lost_count = counts_map.get("lost", 0)
+    closed_count = won_count + lost_count
+
+    rate = round(won_count / closed_count, 4) if closed_count else 0.0
+
+    return {
+        "won_count":         won_count,
+        "lost_count":        lost_count,
+        "closed_count":      closed_count,
+        "conversion_rate":   rate,
+    }
+
+
+def won_lost_deals(db: Session):
+    """
+    Counts and sums Deal records by stage (won/lost), directly from the deals table.
+    """
+
+    deal_counts = (
+        db.query(Deal.stage, func.count(Deal.id), func.sum(Deal.value))
+        .filter(Deal.stage.in_(["won", "lost"]))
+        .group_by(Deal.stage)
+        .all()
+    )
+    stats = {
+        stage: {"count": count, "value": round(value or 0.0, 2)}
+        for stage, count, value in deal_counts
+    }
+
+    return {
+        "won":  stats.get("won",  {"count": 0, "value": 0.0}),
+        "lost": stats.get("lost", {"count": 0, "value": 0.0}),
+    }
+
+
+def monthly_performance_summary(db: Session):
+    """
+    Returns new leads per month (by Lead.created_at) and won deal value
+    per month (by Deal.expected_close_date).
+    """
+
+    month_lead = func.to_char(Lead.created_at, "YYYY-MM")
+    leads_by_month = (
+        db.query(month_lead, func.count(Lead.id))
+        .group_by(month_lead)
+        .order_by(month_lead)
+        .all()
+    )
+
+    month_deal = func.to_char(Deal.expected_close_date, "YYYY-MM")
+    won_by_month = (
+        db.query(month_deal, func.sum(Deal.value))
+        .filter(Deal.stage == "won")
+        .group_by(month_deal)
+        .order_by(month_deal)
+        .all()
+    )
+    leads_map = {month: count for month, count in leads_by_month if month}
+    won_map = {month: round(value or 0.0, 2) for month, value in won_by_month if month}
+
+    all_months = sorted(set(leads_map) | set(won_map))
+    months = [
+        {
+            "month":     month,
+            "new_leads": leads_map.get(month, 0),
+            "won_value": won_map.get(month, 0.0),
+        }
+        for month in all_months
+    ]
+
+    return {"monthly_summary": months}
