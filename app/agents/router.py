@@ -1,0 +1,63 @@
+from app.tools.create_lead import create_lead
+from app.tools.search_lead import search_lead
+from app.tools.lead_history import get_lead_history
+from app.tools.activity_tools import log_activity
+from app.tools.deal_tools import create_deal, update_deal
+from app.tools.task_tools import create_task, update_task
+from app.tools.dashboard_metrics import get_dashboard_metrics
+
+
+def route_action(intent: str, entities: dict, db) -> dict:
+    """
+    Map validated intent + entities to the correct tool and arguments.
+
+    Examples:
+    - intent="create", entities={"contact": "Sara", "company": "TechCorp", "budget": 15000} → create_lead()
+    - intent="search", entities={"company": "Acme"} → search_lead("Acme")
+    - intent="update", entities={"deal_id": 5, "stage": "negotiation"} → update_deal(5, ...)
+    """
+
+    if intent == "create":
+        return create_lead({
+            "contact_name": entities.get("contact", "Unknown"),
+            "company_name": entities.get("company", "Unknown"),
+            "status":       entities.get("stage", "new"),
+            "source":       entities.get("activity_type", "agent"),
+            "owner":        "unassigned",
+            "deal_value":   entities.get("budget"),
+            "note":         entities.get("next_action"),
+        }, db)
+
+    elif intent == "search":
+        query = entities.get("contact") or entities.get("company") or ""
+        if not query:
+            return {"error": "No contact or company provided for search."}
+        return search_lead(query, db)
+
+    elif intent == "update":
+        deal_id = entities.get("deal_id")
+        if deal_id:
+            return update_deal(deal_id, {
+                "stage":       entities.get("stage"),
+                "probability": entities.get("budget"),
+            }, db)
+        return {"error": "No deal_id provided for update."}
+
+    elif intent == "report":
+        return get_dashboard_metrics(db)
+
+    elif intent == "email":
+        return log_activity({
+            "lead_id":       entities.get("lead_id"),
+            "activity_type": "email",
+            "note":          entities.get("next_action", "Email sent"),
+        }, db)
+
+    elif intent == "history":
+        lead_id = entities.get("lead_id")
+        if not lead_id:
+            return {"error": "No lead_id provided for history."}
+        return get_lead_history(lead_id, db)
+
+    else:
+        return {"error": f"Unknown intent: '{intent}'. No tool matched."}

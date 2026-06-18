@@ -1,0 +1,290 @@
+SalesNova Sales Process Documentation
+
+Purpose
+
+This document defines the standard sales process used by SalesNova. The CRM agent should use this document when determining lead progression, recommended actions, reporting insights, and sales workflow decisions.
+
+Stage 1: Lead Capture
+
+Description
+
+A lead enters the CRM system through one of the following channels:
+
+* Website form
+* Referral
+* Phone call
+* WhatsApp conversation
+* Email inquiry
+* Event or conference
+* Social media inquiry
+* Direct outreach
+
+Required Actions
+
+* Create lead record.
+* Capture source.
+* Capture contact information.
+* Record initial inquiry.
+* Assign owner if available.
+
+Expected Outcome
+
+Lead is successfully stored in CRM.
+
+⸻
+
+Stage 2: Qualification
+
+Description
+
+Determine whether the lead is a real business opportunity.
+
+Information To Collect
+
+* Contact name
+* Company name
+* Business need
+* Estimated budget
+* Timeline
+* Decision maker
+* Number of participants
+* Industry
+
+Qualification Checklist
+
+A lead should be qualified when:
+
+* Company is known.
+* Contact is known.
+* Need is understood.
+* Budget indication exists.
+* Next action exists.
+
+Expected Outcome
+
+Move lead to Qualified stage.
+
+⸻
+
+Stage 3: Discovery
+
+Description
+
+Gather detailed information about customer requirements.
+
+Topics To Explore
+
+* Current business challenges
+* Desired outcomes
+* Technical requirements
+* Team size
+* Training needs
+* Delivery preferences
+* Success criteria
+
+Discovery Questions
+
+* What challenge are you trying to solve?
+* What outcomes are you expecting?
+* How many employees will participate?
+* What is your target timeline?
+* What budget range has been allocated?
+
+Expected Outcome
+
+Sufficient information is collected to prepare a recommendation or proposal.
+
+⸻
+
+Stage 4: Solution Recommendation
+
+Description
+
+Recommend the most appropriate service or package.
+
+Activities
+
+* Match needs to services.
+* Recommend suitable program.
+* Explain benefits.
+* Explain expected outcomes.
+* Clarify implementation requirements.
+
+Expected Outcome
+
+Customer understands proposed solution.
+
+⸻
+
+Stage 5: Proposal Preparation
+
+Description
+
+Prepare a formal proposal.
+
+Proposal Components
+
+* Executive summary
+* Scope
+* Deliverables
+* Timeline
+* Pricing
+* Assumptions
+* Next steps
+
+Proposal Quality Rules
+
+Every proposal should:
+
+* Address customer needs.
+* Include pricing assumptions.
+* Include expected outcomes.
+* Define clear next steps.
+
+Expected Outcome
+
+Proposal is ready for delivery.
+
+⸻
+
+Stage 6: Proposal Sent
+
+Description
+
+Proposal has been delivered to the prospect.
+
+Required Actions
+
+* Log activity.
+* Save proposal date.
+* Create follow-up task.
+
+Recommended Follow-Up
+
+* Follow up within 2 business days.
+* Confirm receipt.
+* Answer questions.
+
+Expected Outcome
+
+Customer reviews proposal.
+
+⸻
+
+Stage 7: Negotiation
+
+Description
+
+Customer discusses:
+
+* Pricing
+* Scope
+* Contract terms
+* Timeline
+* Deliverables
+
+Common Negotiation Topics
+
+* Discounts
+* Additional services
+* Payment terms
+* Customization requests
+
+Required Actions
+
+* Log negotiation activities.
+* Record objections.
+* Create follow-up tasks.
+* Update opportunity notes.
+
+Expected Outcome
+
+Agreement or rejection.
+
+⸻
+
+Stage 8: Closing
+
+Closed Won
+
+Conditions
+
+* Customer accepts proposal.
+* Contract approved.
+* Purchase order received.
+* Payment process initiated.
+
+Required Actions
+
+* Move deal to Closed Won.
+* Record final value.
+* Start onboarding process.
+
+Closed Lost
+
+Conditions
+
+* Customer declines proposal.
+* Customer selects another provider.
+* Budget unavailable.
+* Opportunity canceled.
+
+Required Actions
+
+* Move deal to Closed Lost.
+* Record loss reason.
+* Archive opportunity.
+
+⸻
+
+Post-Sale Activities
+
+After Closed Won
+
+Recommended Actions
+
+* Welcome customer.
+* Schedule kickoff meeting.
+* Assign delivery owner.
+* Track implementation progress.
+
+Expected Outcome
+
+Successful customer onboarding.
+
+⸻
+
+Reporting Expectations
+
+Managers should monitor:
+
+* Total leads
+* Qualified leads
+* Active opportunities
+* Proposal count
+* Negotiation count
+* Closed won deals
+* Closed lost deals
+* Pipeline value
+* Conversion rate
+* Average deal value
+
+⸻
+
+CRM Agent Usage Rules
+
+The CRM agent should:
+
+* Follow stage definitions.
+* Request clarification when information is missing.
+* Avoid skipping stages without evidence.
+* Log meaningful interactions.
+* Maintain accurate CRM records.
+* Recommend next actions based on current stage.
+
+The CRM agent should not:
+
+* Change stages without justification.
+* Create opportunities without supporting information.
+* Assume customer intent.
+* Invent missing business information.
