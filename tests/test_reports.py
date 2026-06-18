@@ -11,6 +11,8 @@ from app.tools.report_tools import (
     conversion_rate,
     won_lost_deals,
     monthly_performance_summary,
+    owner_performance,
+    stale_deals,
 )
 from app.agents.manager_summary import generate_manager_summary
 
@@ -139,5 +141,49 @@ def test_rep08_monthly_performance_summary():
         month_labels = [m["month"] for m in months]
         assert month_labels == sorted(month_labels)
         print(f"[PASS] REP-08 monthly_performance_summary — {len(months)} months")
+    finally:
+        db.close()
+
+
+def test_owner_performance():
+    db = SessionLocal()
+    try:
+        result = owner_performance(db)
+        assert "owner_performance" in result
+
+        rows = result["owner_performance"]
+        assert len(rows) > 0
+        for row in rows:
+            assert "owner" in row
+            assert "total_leads" in row
+            assert "won_count" in row
+            assert "lost_count" in row
+            assert "won_value" in row
+            assert "win_rate" in row
+            assert 0 <= row["win_rate"] <= 1
+
+        values = [row["won_value"] for row in rows]
+        assert values == sorted(values, reverse=True)
+        print(f"[PASS] owner_performance — {len(rows)} owners")
+    finally:
+        db.close()
+
+
+def test_stale_deals():
+    db = SessionLocal()
+    try:
+        result = stale_deals(db)
+        assert "stale_deal_count" in result
+        assert "stale_deals" in result
+        assert result["stale_deal_count"] == len(result["stale_deals"])
+
+        for deal in result["stale_deals"]:
+            assert "deal_id" in deal
+            assert "owner" in deal
+            assert "value" in deal
+            assert "expected_close_date" in deal
+            assert "days_overdue" in deal
+            assert deal["days_overdue"] > 0
+        print(f"[PASS] stale_deals — {result['stale_deal_count']} overdue deals")
     finally:
         db.close()

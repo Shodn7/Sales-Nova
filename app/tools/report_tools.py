@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from datetime import date
 from app.db.models import Lead, Deal
 
 
@@ -182,3 +183,87 @@ def monthly_performance_summary(db: Session):
     ]
 
     return {"monthly_summary": months}
+
+
+def owner_performance(db: Session):
+    """
+    Returns per-owner performance: total leads, won/lost deal counts,
+    won value, and win rate. Helps a manager see who is closing deals.
+    """
+
+    lead_counts = (
+        db.query(Lead.owner, func.count(Lead.id))
+        .group_by(Lead.owner)
+        .all()
+    )
+
+    deal_stats = (
+        db.query(Lead.owner, Deal.stage, func.count(Deal.id), func.sum(Deal.value))
+        .join(Deal, Deal.lead_id == Lead.id)
+        .filter(Deal.stage.in_(["won", "lost"]))
+        .group_by(Lead.owner, Deal.stage)
+        .all()
+    )
+
+    owners = {owner: {"total_leads": count, "won_count": 0, "lost_count": 0, "won_value": 0.0}
+              for owner, count in lead_counts}
+
+    for owner, stage, count, value in deal_stats:
+        if owner not in owners:
+            continue
+        if stage == "won":
+            owners[owner]["won_count"] = count
+            owners[owner]["won_value"] = round(value or 0.0, 2)
+        elif stage == "lost":
+            owners[owner]["lost_count"] = count
+
+    performance = []
+    for owner, stats in owners.items():
+        closed = stats["won_count"] + stats["lost_count"]
+        win_rate = round(stats["won_count"] / closed, 4) if closed else 0.0
+        performance.append({
+            "owner":        owner,
+            "total_leads":  stats["total_leads"],
+            "won_count":    stats["won_count"],
+            "lost_count":   stats["lost_count"],
+            "won_value":    stats["won_value"],
+            "win_rate":     win_rate,
+        })
+
+    performance.sort(key=lambda p: p["won_value"], reverse=True)
+
+    return {"owner_performance": performance}
+
+
+def stale_deals(db: Session):
+    """
+    Returns open deals whose expected_close_date has already passed —
+    deals at risk that a manager should follow up on.
+    """
+
+    today = date.today()
+
+    overdue = (
+        db.query(Deal, Lead.owner)
+        .join(Lead, Deal.lead_id == Lead.id)
+        .filter(Deal.stage == "open", Deal.expected_close_date < today)
+        .order_by(Deal.expected_close_date)
+        .all()
+    )
+
+    deals = [
+        {
+            "deal_id":              deal.id,
+            "lead_id":              deal.lead_id,
+            "owner":                owner,
+            "value":                deal.value,
+            "expected_close_date":  deal.expected_close_date.isoformat(),
+            "days_overdue":         (today - deal.expected_close_date).days,
+        }
+        for deal, owner in overdue
+    ]
+
+    return {
+        "stale_deal_count": len(deals),
+        "stale_deals":      deals,
+    }
