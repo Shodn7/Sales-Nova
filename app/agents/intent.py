@@ -8,6 +8,7 @@ VALID_INTENTS = {
     "email",
     "activity",
     "history",
+    "task",
     "unknown",
 }
 
@@ -19,6 +20,10 @@ def detect_intent(user_input: str) -> str:
     print("INTENT INPUT:", user_input)
 
     # Fast deterministic rules before LLM
+    if text.startswith(("create task", "add task")):
+        print("INTENT RESULT: task")
+        return "task"
+
     if any(phrase in text for phrase in [
         "log a call",
         "call with lead",
@@ -56,12 +61,13 @@ def detect_intent(user_input: str) -> str:
         return "report"
 
     prompt = f"""Classify the following user message into exactly one of these intents:
-create, update, search, report, email, activity, history, unknown
+create, update, search, report, email, activity, history, task, unknown
 
 Rules:
 - Reply with only the intent word, nothing else.
 - Use activity for logging calls, meetings, notes, or interactions.
 - Use email only for email drafting/sending/logging.
+- Use task for creating follow-up tasks/reminders.
 - If unsure, reply with: unknown
 
 Examples:
@@ -72,6 +78,7 @@ User: "Send a follow-up email to the client" → email
 User: "Log a call with lead 100026 about qualification discussion" → activity
 User: "Add a meeting note for lead 100026" → activity
 User: "Show history for lead 100026" → history
+User: "Create task for lead 100026 due 2026-07-01" → task
 User: "Show me this month's pipeline report" → report
 User: "What do you think about the weather?" → unknown
 

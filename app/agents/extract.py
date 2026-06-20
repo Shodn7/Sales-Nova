@@ -3,9 +3,49 @@ import re
 from app.llm.openai_client import chat_with_gpt
 
 
+BASE_ENTITIES = {
+    "lead_id": None,
+    "deal_id": None,
+    "company": None,
+    "contact": None,
+    "interest": None,
+    "budget": None,
+    "stage": None,
+    "next_action": None,
+    "activity_type": None,
+    "due_date": None,
+    "task_title": None,
+}
+
+
 def extract_entities(user_input: str) -> dict:
     text = user_input.strip()
     lower = text.lower()
+
+    # Fast rule for: create task for lead 100026 due 2026-07-01 [optional title]
+    task_match = re.search(
+        r"(?:create|add)\s+task(?:\s+(?P<title>.+?))?\s+for\s+lead\s+(?P<lead_id>\d+)\s+due\s+(?P<due_date>\d{4}-\d{2}-\d{2})",
+        lower,
+    )
+    if task_match:
+        return {
+            **BASE_ENTITIES,
+            "lead_id":    int(task_match.group("lead_id")),
+            "due_date":   task_match.group("due_date"),
+            "task_title": task_match.group("title").strip() if task_match.group("title") else None,
+        }
+
+    # Fast rule for: move deal 100025 to negotiation / update deal 100025 to negotiation
+    deal_match = re.search(
+        r"(?:move|update|change)\s+deal\s+(?P<deal_id>\d+)\s+to\s+(?P<stage>[a-zA-Z_ -]+)$",
+        lower,
+    )
+    if deal_match:
+        return {
+            **BASE_ENTITIES,
+            "deal_id": int(deal_match.group("deal_id")),
+            "stage":   deal_match.group("stage").strip(),
+        }
 
     # Fast rule for: update lead 100026 to qualified
     lead_id_match = re.search(r"lead\s+(\d+)", lower)
@@ -13,14 +53,9 @@ def extract_entities(user_input: str) -> dict:
 
     if lower.startswith(("update lead", "move lead", "change lead")) and lead_id_match:
         return {
+            **BASE_ENTITIES,
             "lead_id": int(lead_id_match.group(1)),
-            "company": None,
-            "contact": None,
-            "interest": None,
-            "budget": None,
-            "stage": stage_match.group(1).strip() if stage_match else None,
-            "next_action": None,
-            "activity_type": None,
+            "stage":   stage_match.group(1).strip() if stage_match else None,
         }
 
     prompt = f"""Extract CRM entities from the following message and return a JSON object with these fields:
@@ -59,4 +94,4 @@ Message: "{user_input}"
 """
     result = chat_with_gpt(prompt).strip()
     result = result.replace("```json", "").replace("```", "").strip()
-    return json.loads(result)
+    return {**BASE_ENTITIES, **json.loads(result)}
