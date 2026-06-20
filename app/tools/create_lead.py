@@ -93,3 +93,23 @@ def create_lead(data: dict, db: Session):
         "lead_id": lead.id,
         "status":  lead.status,
     }
+def update_lead_status(lead_id: int, status: str, db: Session):
+    lead = db.query(Lead).filter(Lead.id == lead_id).first()
+
+    if not lead:
+        return {
+            "updated": False,
+            "error": f"Lead ID {lead_id} not found",
+        }
+
+    old_status = lead.status
+    lead.status = status
+    db.commit()
+
+    return {
+        "updated": True,
+        "lead_id": lead.id,
+        "old_status": old_status,
+        "new_status": lead.status,
+        "message": f"Lead {lead.id} updated from {old_status} to {lead.status}",
+    }

@@ -205,40 +205,87 @@ NON_CRM_RESPONSES = {
     "offtopic": "I can only assist with CRM tasks — leads, deals, pipeline, and follow-ups. Please ask a CRM-related question.",
 }
 
-WRITE_KEYWORDS   = ["add", "create", "new lead", "insert", "update", "move", "change stage"]
+WRITE_KEYWORDS = [
+    "add", "create", "new lead", "insert", "update", "move", "change stage",
+    "log a call", "log call", "call with lead", "email lead", "log activity", "add note", "note for lead"]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
-DIRECT_DB_TRIGGERS = ["last deal", "lowest deal", "highest deal", "show deal", "show me deal",
-                      "last lead", "lowest lead", "highest lead", "show lead", "show me lead",
-                      "lead id", "deal id", "lead history", "find lead", "find leads",
-                      "activities", "activity", "show tasks", "show notes"]
+DIRECT_DB_TRIGGERS = [
+    "last deal",
+    "lowest deal",
+    "highest deal",
+    "show deal",
+    "show me deal",
+    "deal",
+    "deals",
+    "last lead",
+    "lowest lead",
+    "highest lead",
+    "show lead",
+    "show me lead",
+    "lead id",
+    "deal id",
+    "lead history",
+    "find lead",
+    "find leads",
+    "activities",
+    "activity",
+    "tasks",
+    "task",
+    "notes",
+    "note",
+    "show tasks",
+    "show notes",
+]
 
 
 def classify_message(user_message: str) -> str:
     msg = user_message.lower().strip()
-    greetings  = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
-    smalltalk  = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
-    crm_keywords = ["lead", "deal", "contact", "company", "pipeline", "report", "stage", "email",
-                    "follow", "budget", "proposal", "qualify", "value", "task", "activity", "activities",
-                    "dashboard", "last", "lowest", "highest", "retrieve", "get", "show", "find", "list",
-                    "history", "note", "notes", "summary", "deals", "leads", "tasks"]
 
-    # Direct DB lookups — no LLM needed
-    if any(t in msg for t in DIRECT_DB_TRIGGERS):
-        return "direct_db"
-    # Never block confirmations — they continue the previous action
+    greetings = [
+        "hi", "hello", "hey",
+        "good morning", "good evening", "good afternoon",
+        "salam", "مرحبا"
+    ]
+
+    smalltalk = [
+        "how are you", "what's up", "how do you do",
+        "who are you", "what can you do"
+    ]
+
+    crm_keywords = [
+        "lead", "deal", "contact", "company", "pipeline", "report", "stage",
+        "email", "follow", "budget", "proposal", "qualify", "value",
+        "task", "activity", "activities", "call", "meeting", "note", "notes",
+        "dashboard", "last", "lowest", "highest", "retrieve", "get",
+        "show", "find", "list", "history", "summary", "deals", "leads", "tasks"
+    ]
+
+    # Confirm first
     if any(msg == c or msg.startswith(c) for c in CONFIRM_KEYWORDS):
         return "confirm"
-    if any(msg == g or msg.startswith(g) for g in greetings):
-        return "greeting"
-    if any(s in msg for s in smalltalk):
-        return "smalltalk"
+
+    # Delete second
     if any(k in msg for k in DELETE_KEYWORDS):
         return "delete"
+
+    # Write actions before direct_db
     if any(k in msg for k in WRITE_KEYWORDS):
         return "write"
+
+    # Direct DB lookups
+    if any(t in msg for t in DIRECT_DB_TRIGGERS):
+        return "direct_db"
+
+    if any(msg == g or msg.startswith(g) for g in greetings):
+        return "greeting"
+
+    if any(s in msg for s in smalltalk):
+        return "smalltalk"
+
     if not any(k in msg for k in crm_keywords):
         return "offtopic"
+
     return "crm"
 
 

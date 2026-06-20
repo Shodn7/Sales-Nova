@@ -1,4 +1,4 @@
-from app.tools.create_lead import create_lead
+from app.tools.create_lead import create_lead, update_lead_status
 from app.tools.search_lead import search_lead
 from app.tools.lead_history import get_lead_history
 from app.tools.activity_tools import log_activity
@@ -35,17 +35,38 @@ def route_action(intent: str, entities: dict, db) -> dict:
         return search_lead(query, db)
 
     elif intent == "update":
+        lead_id = entities.get("lead_id")
         deal_id = entities.get("deal_id")
+
+        if lead_id and entities.get("stage"):
+            return update_lead_status(
+                lead_id=int(lead_id),
+                status=entities.get("stage"),
+                db=db,
+            )
+
         if deal_id:
             return update_deal(deal_id, {
                 "stage":       entities.get("stage"),
                 "probability": entities.get("budget"),
             }, db)
-        return {"error": "No deal_id provided for update."}
+
+        return {"error": "No lead_id or deal_id provided for update."}
 
     elif intent == "report":
         return get_dashboard_metrics(db)
+    
+    elif intent == "activity":
+        lead_id = entities.get("lead_id")
+        if not lead_id:
+            return {"error": "No lead_id provided for activity."}
 
+        return log_activity({
+            "lead_id": lead_id,
+            "activity_type": entities.get("activity_type") or "note",
+            "note": entities.get("next_action") or "Activity logged from chat.",
+        }, db)
+    
     elif intent == "email":
         return log_activity({
             "lead_id":       entities.get("lead_id"),
