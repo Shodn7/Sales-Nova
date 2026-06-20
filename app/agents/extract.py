@@ -1,8 +1,30 @@
 import json
+import re
 from app.llm.openai_client import chat_with_gpt
 
+
 def extract_entities(user_input: str) -> dict:
+    text = user_input.strip()
+    lower = text.lower()
+
+    # Fast rule for: update lead 100026 to qualified
+    lead_id_match = re.search(r"lead\s+(\d+)", lower)
+    stage_match = re.search(r"\bto\s+([a-zA-Z_ -]+)$", lower)
+
+    if lower.startswith(("update lead", "move lead", "change lead")) and lead_id_match:
+        return {
+            "lead_id": int(lead_id_match.group(1)),
+            "company": None,
+            "contact": None,
+            "interest": None,
+            "budget": None,
+            "stage": stage_match.group(1).strip() if stage_match else None,
+            "next_action": None,
+            "activity_type": None,
+        }
+
     prompt = f"""Extract CRM entities from the following message and return a JSON object with these fields:
+- lead_id
 - company
 - contact
 - interest
@@ -14,16 +36,24 @@ def extract_entities(user_input: str) -> dict:
 Rules:
 - Return only valid JSON, no extra text.
 - If a field is not mentioned, set its value to null.
+- For update messages like "update X at Y to qualified", X is contact, Y is company, and qualified is stage.
+- For "update lead 100026 to qualified", lead_id is 100026 and stage is qualified.
 
 Examples:
 Message: "Add Sara from TechCorp, interested in AI training, budget 15000, schedule a demo"
-Output: {{"company": "TechCorp", "contact": "Sara", "interest": "AI training", "budget": 15000, "stage": null, "next_action": "schedule a demo", "activity_type": null}}
+Output: {{"lead_id": null, "company": "TechCorp", "contact": "Sara", "interest": "AI training", "budget": 15000, "stage": null, "next_action": "schedule a demo", "activity_type": null}}
 
 Message: "Log a call with Ahmed at GlobalBank, deal is in negotiation"
-Output: {{"company": "GlobalBank", "contact": "Ahmed", "interest": null, "budget": null, "stage": "negotiation", "next_action": null, "activity_type": "call"}}
+Output: {{"lead_id": null, "company": "GlobalBank", "contact": "Ahmed", "interest": null, "budget": null, "stage": "negotiation", "next_action": null, "activity_type": "call"}}
 
 Message: "New lead from Riyadh Tech, contact is Mona, around 50k budget"
-Output: {{"company": "Riyadh Tech", "contact": "Mona", "interest": null, "budget": 50000, "stage": null, "next_action": null, "activity_type": null}}
+Output: {{"lead_id": null, "company": "Riyadh Tech", "contact": "Mona", "interest": null, "budget": 50000, "stage": null, "next_action": null, "activity_type": null}}
+
+Message: "update shahad_final_2026_test_999999 at future_company_999999 to qualified"
+Output: {{"lead_id": null, "company": "future_company_999999", "contact": "shahad_final_2026_test_999999", "interest": null, "budget": null, "stage": "qualified", "next_action": null, "activity_type": null}}
+
+Message: "update lead 100026 to qualified"
+Output: {{"lead_id": 100026, "company": null, "contact": null, "interest": null, "budget": null, "stage": "qualified", "next_action": null, "activity_type": null}}
 
 Message: "{user_input}"
 """

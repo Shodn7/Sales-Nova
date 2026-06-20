@@ -205,39 +205,87 @@ NON_CRM_RESPONSES = {
     "offtopic": "I can only assist with CRM tasks — leads, deals, pipeline, and follow-ups. Please ask a CRM-related question.",
 }
 
-WRITE_KEYWORDS   = ["add", "create", "new lead", "insert", "update", "move", "change stage"]
+WRITE_KEYWORDS = [
+    "add", "create", "new lead", "insert", "update", "move", "change stage",
+    "log a call", "log call", "call with lead", "email lead", "log activity", "add note", "note for lead"]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
-DIRECT_DB_TRIGGERS = ["last deal", "lowest deal", "highest deal", "show deal", "show me deal",
-                      "last lead", "lowest lead", "highest lead", "show lead", "show me lead",
-                      "lead id", "deal id", "activities", "activity", "show tasks", "show notes"]
+DIRECT_DB_TRIGGERS = [
+    "last deal",
+    "lowest deal",
+    "highest deal",
+    "show deal",
+    "show me deal",
+    "deal",
+    "deals",
+    "last lead",
+    "lowest lead",
+    "highest lead",
+    "show lead",
+    "show me lead",
+    "lead id",
+    "deal id",
+    "lead history",
+    "find lead",
+    "find leads",
+    "activities",
+    "activity",
+    "tasks",
+    "task",
+    "notes",
+    "note",
+    "show tasks",
+    "show notes",
+]
 
 
 def classify_message(user_message: str) -> str:
     msg = user_message.lower().strip()
-    greetings  = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
-    smalltalk  = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
-    crm_keywords = ["lead", "deal", "contact", "company", "pipeline", "report", "stage", "email",
-                    "follow", "budget", "proposal", "qualify", "value", "task", "activity", "activities",
-                    "dashboard", "last", "lowest", "highest", "retrieve", "get", "show", "find", "list",
-                    "history", "note", "notes", "summary", "deals", "leads", "tasks"]
 
-    # Direct DB lookups — no LLM needed
-    if any(t in msg for t in DIRECT_DB_TRIGGERS):
-        return "direct_db"
-    # Never block confirmations — they continue the previous action
+    greetings = [
+        "hi", "hello", "hey",
+        "good morning", "good evening", "good afternoon",
+        "salam", "مرحبا"
+    ]
+
+    smalltalk = [
+        "how are you", "what's up", "how do you do",
+        "who are you", "what can you do"
+    ]
+
+    crm_keywords = [
+        "lead", "deal", "contact", "company", "pipeline", "report", "stage",
+        "email", "follow", "budget", "proposal", "qualify", "value",
+        "task", "activity", "activities", "call", "meeting", "note", "notes",
+        "dashboard", "last", "lowest", "highest", "retrieve", "get",
+        "show", "find", "list", "history", "summary", "deals", "leads", "tasks"
+    ]
+
+    # Confirm first
     if any(msg == c or msg.startswith(c) for c in CONFIRM_KEYWORDS):
         return "confirm"
-    if any(msg == g or msg.startswith(g) for g in greetings):
-        return "greeting"
-    if any(s in msg for s in smalltalk):
-        return "smalltalk"
+
+    # Delete second
     if any(k in msg for k in DELETE_KEYWORDS):
         return "delete"
+
+    # Write actions before direct_db
     if any(k in msg for k in WRITE_KEYWORDS):
         return "write"
+
+    # Direct DB lookups
+    if any(t in msg for t in DIRECT_DB_TRIGGERS):
+        return "direct_db"
+
+    if any(msg == g or msg.startswith(g) for g in greetings):
+        return "greeting"
+
+    if any(s in msg for s in smalltalk):
+        return "smalltalk"
+
     if not any(k in msg for k in crm_keywords):
         return "offtopic"
+
     return "crm"
 
 
@@ -313,6 +361,47 @@ def handle_direct_db(user_message: str) -> str:
     msg = user_message.lower()
     import re
 
+    # Find lead by contact/company name
+    if "find lead" in msg or "find leads" in msg or "lead history" in msg:
+        search_text = msg
+        search_text = search_text.replace("find leads from", "")
+        search_text = search_text.replace("find lead from", "")
+        search_text = search_text.replace("find lead", "")
+        search_text = search_text.replace("find leads", "")
+        search_text = search_text.replace("show lead history for", "")
+        search_text = search_text.replace("lead history for", "")
+        search_text = search_text.replace("at", "")
+        search_text = search_text.strip()
+
+        df = read_query("""
+            SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+                   contacts.name AS contact_name, companies.name AS company_name
+            FROM leads
+            JOIN contacts ON leads.contact_id = contacts.id
+            JOIN companies ON leads.company_id = companies.id
+            WHERE LOWER(contacts.name) LIKE :q
+               OR LOWER(companies.name) LIKE :q
+            ORDER BY leads.id DESC
+            LIMIT 10
+        """, {"q": f"%{search_text.lower()}%"})
+
+        if df.empty:
+            return f"❌ No leads found for: {search_text}"
+
+        st.session_state["last_lead_id"] = int(df.iloc[0]["id"])
+
+        rows = []
+        for _, r in df.iterrows():
+            rows.append(
+                f"- **Lead ID:** {r['id']} | "
+                f"**Contact:** {r['contact_name']} | "
+                f"**Company:** {r['company_name']} | "
+                f"**Status:** {r['status']} | "
+                f"**Owner:** {r['owner']}"
+            )
+
+        return "👤 **Lead Search Results:**\n\n" + "\n".join(rows)
+    
     deal_query = """
         SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
                companies.name AS company_name
@@ -410,7 +499,47 @@ def handle_direct_db(user_message: str) -> str:
                 return f"No deals found for Lead ID {last_lead_id}."
             rows = "\n".join(f"- Deal ID {r['id']}: ${float(r['value']):,.0f} — {r['stage']}" for _, r in df.iterrows())
             return f"💼 **Deals for Lead ID {last_lead_id}:**\n\n{rows}"
+                # Find lead by contact/company name
+        if "find lead" in msg or "find leads" in msg or "lead history" in msg:
+            search_text = msg
+            search_text = search_text.replace("find leads from", "")
+            search_text = search_text.replace("find lead from", "")
+            search_text = search_text.replace("find lead", "")
+            search_text = search_text.replace("find leads", "")
+            search_text = search_text.replace("show lead history for", "")
+            search_text = search_text.replace("lead history for", "")
+            search_text = search_text.replace("at", "")
+            search_text = search_text.strip()
 
+            df = read_query("""
+                SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+                       contacts.name AS contact_name, companies.name AS company_name
+                FROM leads
+                JOIN contacts ON leads.contact_id = contacts.id
+                JOIN companies ON leads.company_id = companies.id
+                WHERE LOWER(contacts.name) LIKE :q
+                    OR LOWER(companies.name) LIKE :q
+                ORDER BY leads.id DESC
+                LIMIT 10
+            """, {"q": f"%{search_text.lower()}%"})
+
+            if df.empty:
+                return f"❌ No leads found for: {search_text}"
+
+            st.session_state["last_lead_id"] = int(df.iloc[0]["id"])
+
+            rows = []
+            for _, r in df.iterrows():
+                rows.append(
+                    f"- **Lead ID:** {r['id']} | "
+                    f"**Contact:** {r['contact_name']} | "
+                    f"**Company:** {r['company_name']} | "
+                    f"**Status:** {r['status']} | "
+                    f"**Owner:** {r['owner']}"
+                )
+
+            return "👤 **Lead Search Results:**\n\n" + "\n".join(rows)
+    
     return "Please specify what to show — last deal, lowest deal, highest deal, deal ID, lead ID, or type 'activities' / 'tasks' after viewing a lead."
 
 
@@ -533,6 +662,8 @@ overview_data = {
 }
 
 overview_df = pd.DataFrame(overview_data)
+overview_df["Value"] = overview_df["Value"].astype(str)
+
 st.dataframe(overview_df, use_container_width=True, hide_index=True)
 
 col1, col2, col3, col4 = st.columns(4)
@@ -581,38 +712,48 @@ if user_input:
                     response = handle_delete(user_input)
 
             elif msg_type == "confirm":
-                response = handle_confirm(user_input)
+                from app.agents.graph import run_agent
+
+                pending_write = st.session_state.get("pending_write")
+
+                if pending_write:
+                    agent_result = run_agent(pending_write)
+                    st.session_state["pending_write"] = None
+
+                    if agent_result.get("created"):
+                        response = (
+                            f"✅ **Lead created successfully after approval.**\n\n"
+                            f"- **Lead ID:** {agent_result.get('lead_id')}\n"
+                            f"- **Status:** {agent_result.get('status', 'new')}"
+                        )
+                    elif agent_result.get("created") == False:
+                        response = (
+                            f"⚠️ **Lead already exists.**\n\n"
+                            f"{agent_result.get('message')}\n\n"
+                            f"- **Existing Lead ID:** {agent_result.get('lead_id')}"
+                        )
+                    elif agent_result.get("status") == "validation_error":
+                        errors = "\n".join(f"- {e}" for e in agent_result.get("errors", []))
+                        response = f"⚠️ **Validation failed:**\n\n{errors}"
+                    else:
+                        response = f"✅ **Action completed after approval.**\n\n{agent_result}"
+
+                else:
+                    response = handle_confirm(user_input)
 
             elif msg_type == "write":
-                from app.agents.graph import run_agent
-                agent_result = run_agent(user_input)
-                if agent_result.get("created"):
+                if st.session_state.get("pending_write"):
                     response = (
-                        f"✅ **Lead created successfully.**\n\n"
-                        f"- **Lead ID:** {agent_result.get('lead_id')}\n"
-                        f"- **Status:** {agent_result.get('status', 'new')}\n\n"
-                        f"What would you like to do next — add a deal, log an activity, or schedule a follow-up?"
+                        "⚠️ There is already a pending CRM update.\n\n"
+                        "Please type **confirm** to save it, or **cancel** to stop before sending a new write request."
                     )
-                elif agent_result.get("created") == False:
-                    response = (
-                        f"⚠️ **Lead already exists.**\n\n"
-                        f"{agent_result.get('message')}\n\n"
-                        f"- **Existing Lead ID:** {agent_result.get('lead_id')}\n\n"
-                        f"Would you like to update this lead or view its history?"
-                    )
-                elif agent_result.get("status") == "clarification_needed":
-                    response = (
-                        f"🤔 **Multiple matches found.**\n\n"
-                        f"{agent_result.get('message')}\n\n"
-                        f"Please clarify which lead you mean, or provide the company name to narrow it down."
-                    )
-                elif agent_result.get("status") == "validation_error":
-                    errors = "\n".join(f"- {e}" for e in agent_result.get("errors", []))
-                    response = f"⚠️ **Validation failed:**\n\n{errors}"
                 else:
+                    st.session_state["pending_write"] = user_input
                     response = (
-                        f"✅ **Action completed.**\n\n"
-                        f"{agent_result.get('message', str(agent_result))}"
+                        "📝 **Proposed CRM update detected.**\n\n"
+                        f"**User request:** {user_input}\n\n"
+                        "This action may write to the CRM database.\n\n"
+                        "Please type **confirm** to save it, or **cancel** to stop."
                     )
 
             elif msg_type in ("greeting", "smalltalk", "offtopic"):

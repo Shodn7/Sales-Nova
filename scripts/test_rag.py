@@ -32,7 +32,7 @@ def test_faiss_index():
     print("\n" + "=" * 60 + "\n")
 
 
-def test_query(tool, query: str):
+def run_query(tool, query: str):
     print(f"Query: {query}\n")
 
     result = tool.invoke({"query": query})
@@ -45,27 +45,27 @@ if __name__ == "__main__":
     test_files_exist()
     test_faiss_index()
 
-    test_query(
+    run_query(
         search_sales_knowledge,
         "What is the sales process?"
     )
 
-    test_query(
+    run_query(
         search_lead_qualification_knowledge,
         "What are the lead qualification criteria?"
     )
 
-    test_query(
+    run_query(
         search_deal_management_knowledge,
         "What are the discount approval rules?"
     )
 
-    test_query(
+    run_query(
         search_followup_knowledge,
         "Write a follow-up email after sending a proposal."
     )
 
-    test_query(
+    run_query(
         search_reporting_knowledge,
         "What CRM fields are used for reporting?"
     )

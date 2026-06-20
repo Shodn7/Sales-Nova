@@ -35,6 +35,12 @@ def extract_node(state: AgentState) -> AgentState:
 
 
 def search_node(state: AgentState) -> AgentState:
+    intent = state.get("intent")
+
+    if intent in ("activity", "email", "report"):
+        state["match_result"] = None
+        return state
+
     db = SessionLocal()
     try:
         state["match_result"] = match_or_create_lead(state["entities"], db)
@@ -83,6 +89,12 @@ def commit_node(state: AgentState) -> AgentState:
     if state.get("approval") and not state["approval"]["approved"]:
         state["result"] = {"status": "rejected", "message": "Changes rejected by user."}
         return state
+
+    match_result = state.get("match_result")
+    if state.get("intent") == "create" and match_result and ("created" in match_result or match_result.get("status") == "found"):
+        state["result"] = match_result
+        return state
+
     db = SessionLocal()
     try:
         state["result"] = route_action(state["intent"], state["entities"], db)
@@ -102,8 +114,10 @@ def route_after_validation(state: AgentState) -> str:
 
 def route_after_search(state: AgentState) -> str:
     intent = state.get("intent")
-    if intent in ("search", "report", "history"):
+
+    if intent in ("search", "report", "history", "activity", "email"):
         return "commit"
+
     return "validation"
 
 
