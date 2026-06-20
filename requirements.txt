@@ -12,3 +12,5 @@ langgraph
 faiss-cpu
 openai
 tiktoken
+fastapi
+uvicorn

@@ -83,6 +83,13 @@ def commit_node(state: AgentState) -> AgentState:
     if state.get("approval") and not state["approval"]["approved"]:
         state["result"] = {"status": "rejected", "message": "Changes rejected by user."}
         return state
+
+    # If lead was already created/found during search_node, return that result directly
+    match_result = state.get("match_result")
+    if match_result and ("created" in match_result or match_result.get("status") == "found"):
+        state["result"] = match_result
+        return state
+
     db = SessionLocal()
     try:
         state["result"] = route_action(state["intent"], state["entities"], db)
