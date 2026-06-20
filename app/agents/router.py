@@ -46,12 +46,26 @@ def route_action(intent: str, entities: dict, db) -> dict:
             )
 
         if deal_id:
-            return update_deal(deal_id, {
-                "stage":       entities.get("stage"),
-                "probability": entities.get("budget"),
-            }, db)
+            update_payload = {}
+            if entities.get("stage"):
+                update_payload["stage"] = entities.get("stage")
+            if entities.get("budget") is not None:
+                update_payload["probability"] = entities.get("budget")
+            return update_deal(deal_id, update_payload, db)
 
         return {"error": "No lead_id or deal_id provided for update."}
+
+    elif intent == "task":
+        lead_id = entities.get("lead_id")
+        due_date = entities.get("due_date")
+        if not lead_id or not due_date:
+            return {"error": "Both lead_id and due_date are required to create a task."}
+
+        return create_task({
+            "lead_id":  int(lead_id),
+            "title":    entities.get("task_title") or "Follow-up task",
+            "due_date": due_date,
+        }, db)
 
     elif intent == "report":
         return get_dashboard_metrics(db)

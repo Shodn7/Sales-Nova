@@ -210,6 +210,7 @@ WRITE_KEYWORDS = [
     "log a call", "log call", "call with lead", "email lead", "log activity", "add note", "note for lead"]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
+CANCEL_KEYWORDS  = ["cancel", "no", "stop", "nevermind", "never mind", "abort"]
 DIRECT_DB_TRIGGERS = [
     "last deal",
     "lowest deal",
@@ -260,6 +261,11 @@ def classify_message(user_message: str) -> str:
         "dashboard", "last", "lowest", "highest", "retrieve", "get",
         "show", "find", "list", "history", "summary", "deals", "leads", "tasks"
     ]
+
+    # Cancel takes priority over confirm/everything else while a pending action exists
+    has_pending = bool(st.session_state.get("pending_write") or st.session_state.get("pending_action"))
+    if has_pending and any(msg == c or msg.startswith(c) for c in CANCEL_KEYWORDS):
+        return "cancel"
 
     # Confirm first
     if any(msg == c or msg.startswith(c) for c in CONFIRM_KEYWORDS):
@@ -347,6 +353,82 @@ def handle_confirm(user_message: str) -> str:
     return "What would you like to do? You can show deals, leads, reports, or add/delete records."
 
 
+def format_agent_result(result: dict) -> str:
+    """Turn a raw tool/agent result dict into a readable chat message."""
+    if not isinstance(result, dict):
+        return str(result)
+
+    if result.get("status") == "validation_error":
+        errors = "\n".join(f"- {e}" for e in result.get("errors", []))
+        return f"⚠️ **Validation failed:**\n\n{errors}"
+
+    if result.get("status") == "clarification_needed":
+        return f"🤔 **Clarification needed.**\n\n{result.get('message', '')}"
+
+    if result.get("error"):
+        return f"❌ **Error:** {result['error']}"
+
+    # Follow-up task created
+    if "task_id" in result:
+        return (
+            f"✅ **Follow-up task created.**\n\n"
+            f"- **Task ID:** {result.get('task_id')}\n"
+            f"- **Lead ID:** {result.get('lead_id')}\n"
+            f"- **Title:** {result.get('title')}\n"
+            f"- **Due:** {result.get('due_date')}"
+        )
+
+    # Activity logged
+    if "activity_id" in result:
+        return (
+            f"✅ **Activity logged.**\n\n"
+            f"- **Lead ID:** {result.get('lead_id')}\n"
+            f"- **Type:** {result.get('activity_type')}\n"
+            f"- **Note:** {result.get('note')}"
+        )
+
+    # Deal updated/created
+    if "deal_id" in result:
+        action = "created" if result.get("created") else "updated"
+        return (
+            f"✅ **Deal {action}.**\n\n"
+            f"- **Deal ID:** {result.get('deal_id')}\n"
+            f"- **Stage:** {result.get('stage')}\n"
+            f"- **Value:** {result.get('value')}"
+        )
+
+    # Lead status updated
+    if "old_status" in result:
+        return (
+            f"✅ **Lead status updated.**\n\n"
+            f"- **Lead ID:** {result.get('lead_id')}\n"
+            f"- **{result.get('old_status')} → {result.get('new_status')}**"
+        )
+
+    # Lead created
+    if result.get("created") is True and "lead_id" in result:
+        return (
+            f"✅ **Lead created successfully.**\n\n"
+            f"- **Lead ID:** {result.get('lead_id')}\n"
+            f"- **Status:** {result.get('status', 'new')}"
+        )
+
+    # Lead already exists
+    if result.get("created") is False and "lead_id" in result:
+        return (
+            f"⚠️ **Lead already exists.**\n\n"
+            f"{result.get('message', '')}\n\n"
+            f"- **Existing Lead ID:** {result.get('lead_id')}"
+        )
+
+    if result.get("updated") is False:
+        return f"❌ {result.get('message', 'Record not found.')}"
+
+    # Generic fallback — pretty key/value list instead of a raw dict repr
+    lines = [f"- **{k.replace('_', ' ').title()}:** {v}" for k, v in result.items()]
+    return "✅ **Action completed.**\n\n" + "\n".join(lines)
+
+
 def format_deal_row(r) -> str:
     return (
         f"- **Deal ID:** {r['id']}\n"
@@ -364,14 +446,11 @@ def handle_direct_db(user_message: str) -> str:
     # Find lead by contact/company name
     if "find lead" in msg or "find leads" in msg or "lead history" in msg:
         search_text = msg
-        search_text = search_text.replace("find leads from", "")
-        search_text = search_text.replace("find lead from", "")
-        search_text = search_text.replace("find lead", "")
-        search_text = search_text.replace("find leads", "")
-        search_text = search_text.replace("show lead history for", "")
-        search_text = search_text.replace("lead history for", "")
-        search_text = search_text.replace("at", "")
-        search_text = search_text.strip()
+        for phrase in ("find leads from", "find lead from", "find leads", "find lead",
+                       "show lead history for", "lead history for"):
+            search_text = search_text.replace(phrase, "")
+        search_text = re.sub(r"\b(for|at)\b", "", search_text)
+        search_text = re.sub(r"\s+", " ", search_text).strip()
 
         df = read_query("""
             SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
@@ -502,14 +581,11 @@ def handle_direct_db(user_message: str) -> str:
                 # Find lead by contact/company name
         if "find lead" in msg or "find leads" in msg or "lead history" in msg:
             search_text = msg
-            search_text = search_text.replace("find leads from", "")
-            search_text = search_text.replace("find lead from", "")
-            search_text = search_text.replace("find lead", "")
-            search_text = search_text.replace("find leads", "")
-            search_text = search_text.replace("show lead history for", "")
-            search_text = search_text.replace("lead history for", "")
-            search_text = search_text.replace("at", "")
-            search_text = search_text.strip()
+            for phrase in ("find leads from", "find lead from", "find leads", "find lead",
+                           "show lead history for", "lead history for"):
+                search_text = search_text.replace(phrase, "")
+            search_text = re.sub(r"\b(for|at)\b", "", search_text)
+            search_text = re.sub(r"\s+", " ", search_text).strip()
 
             df = read_query("""
                 SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
@@ -711,6 +787,16 @@ if user_input:
                 else:
                     response = handle_delete(user_input)
 
+            elif msg_type == "cancel":
+                if st.session_state.get("pending_write"):
+                    st.session_state["pending_write"] = None
+                    response = "🚫 CRM update cancelled. Nothing was written to the database."
+                elif st.session_state.get("pending_action"):
+                    st.session_state["pending_action"] = None
+                    response = "🚫 Action cancelled. Nothing was changed."
+                else:
+                    response = "There is nothing pending to cancel."
+
             elif msg_type == "confirm":
                 from app.agents.graph import run_agent
 
@@ -719,24 +805,7 @@ if user_input:
                 if pending_write:
                     agent_result = run_agent(pending_write)
                     st.session_state["pending_write"] = None
-
-                    if agent_result.get("created"):
-                        response = (
-                            f"✅ **Lead created successfully after approval.**\n\n"
-                            f"- **Lead ID:** {agent_result.get('lead_id')}\n"
-                            f"- **Status:** {agent_result.get('status', 'new')}"
-                        )
-                    elif agent_result.get("created") == False:
-                        response = (
-                            f"⚠️ **Lead already exists.**\n\n"
-                            f"{agent_result.get('message')}\n\n"
-                            f"- **Existing Lead ID:** {agent_result.get('lead_id')}"
-                        )
-                    elif agent_result.get("status") == "validation_error":
-                        errors = "\n".join(f"- {e}" for e in agent_result.get("errors", []))
-                        response = f"⚠️ **Validation failed:**\n\n{errors}"
-                    else:
-                        response = f"✅ **Action completed after approval.**\n\n{agent_result}"
+                    response = format_agent_result(agent_result)
 
                 else:
                     response = handle_confirm(user_input)

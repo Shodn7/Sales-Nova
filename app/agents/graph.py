@@ -37,7 +37,7 @@ def extract_node(state: AgentState) -> AgentState:
 def search_node(state: AgentState) -> AgentState:
     intent = state.get("intent")
 
-    if intent in ("activity", "email", "report"):
+    if intent in ("activity", "email", "report", "task"):
         state["match_result"] = None
         return state
 
@@ -107,7 +107,8 @@ def commit_node(state: AgentState) -> AgentState:
 def route_after_validation(state: AgentState) -> str:
     if not state["validation"]["valid"]:
         return "error"
-    if state.get("match_result", {}).get("status") == "clarification_needed":
+    match_result = state.get("match_result") or {}
+    if match_result.get("status") == "clarification_needed":
         return "clarify"
     return "rag"
 

@@ -126,11 +126,13 @@ def validate_entities(entities: dict, current_stage: str = None) -> dict:
 
     new_stage = entities.get("stage")
     lead_id = entities.get("lead_id")
+    deal_id = entities.get("deal_id")
+    due_date = entities.get("due_date")
 
-    # Update by lead_id: does not require contact/company
-    if lead_id:
-        if not new_stage:
-            errors.append("Missing required field: 'stage'")
+    # Update by lead_id or deal_id, or task creation by lead_id: does not require contact/company
+    if lead_id or deal_id:
+        if not new_stage and not due_date:
+            errors.append("Missing required field: 'stage' or 'due_date'")
     else:
         # Create/update by name requires contact + company
         for field in REQUIRED_FIELDS:
