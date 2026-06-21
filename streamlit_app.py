@@ -532,7 +532,7 @@ section[data-testid="stSidebar"] .stButton button:hover {
     margin:3px 4px 0 0;
 }
 
-/* ── FAB ──────────────────────────────────────────────── */
+/* ── FAB — rendered as <a> tag so click = plain browser navigation ── */
 #sn-fab {
     position: fixed;
     bottom: 28px; right: 28px;
@@ -546,6 +546,7 @@ section[data-testid="stSidebar"] .stButton button:hover {
     z-index: 9999;
     transition: transform .22s var(--ease), box-shadow .22s var(--ease);
     animation: fab-pulse 3s ease-in-out infinite;
+    text-decoration: none;  /* suppress underline from <a> */
 }
 #sn-fab:hover {
     transform: scale(1.1) translateY(-2px);
@@ -1997,41 +1998,18 @@ elif page == "Settings":         page_settings()
 # up and clicks the hidden Streamlit button which triggers st.rerun().
 # ─────────────────────────────────────────────────────────────────────────────
 
-# ── FAB visual (HTML/CSS only — st.markdown strips scripts) ──────────────────
+# ── FAB — anchor tag, no JavaScript needed ───────────────────────────────────
+# <a href="?fab_nav=ai"> navigates the browser to the same page with a query
+# param. Streamlit detects the URL change, reruns, and the block at the top of
+# SESSION STATE catches fab_nav=ai → sets page="AI Assistant" → st.rerun().
+# This is identical to how sidebar navigation works and requires zero JS.
 st.markdown("""
-<button id="sn-fab" title="Open AI Assistant" aria-label="Open AI Assistant">
+<a id="sn-fab" href="?fab_nav=ai" title="Open AI Assistant" aria-label="Open AI Assistant">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
        stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
     <line x1="9"  y1="10" x2="15" y2="10"/>
     <line x1="9"  y1="14" x2="13" y2="14"/>
   </svg>
-</button>
+</a>
 """, unsafe_allow_html=True)
-
-# ── FAB JS bridge (components.v1.html actually executes scripts) ──────────────
-# Strategy: clicking the FAB appends ?fab_nav=ai to the parent URL.
-# Streamlit detects the query-param change, re-runs, and the block at the top
-# of SESSION STATE catches it → sets page = "AI Assistant" → st.rerun().
-# This mirrors the exact same path as clicking "AI Assistant" in the sidebar.
-import streamlit.components.v1 as _components
-_components.html("""
-<script>
-(function poll() {
-  var parentDoc = window.parent.document;
-  var fab = parentDoc.getElementById('sn-fab');
-  if (!fab) { setTimeout(poll, 150); return; }  /* wait for DOM */
-
-  /* Guard: attach listener only once */
-  if (fab.dataset.fabBound) return;
-  fab.dataset.fabBound = '1';
-
-  fab.addEventListener('click', function () {
-    var loc = window.parent.location;
-    /* Set ?fab_nav=ai — Streamlit treats any URL param change as a rerun trigger */
-    var url = loc.pathname + '?fab_nav=ai';
-    loc.href = url;
-  });
-})();
-</script>
-""", height=0)
