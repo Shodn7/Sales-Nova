@@ -500,18 +500,26 @@ section[data-testid="stSidebar"] .stButton button:hover {
     height: calc(100vh - 180px);
     min-height: 400px;
 }
-.quick-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
-.chip {
-    display:inline-flex; align-items:center; gap:6px;
-    background:rgba(244,114,182,.07);
-    border:1px solid rgba(244,114,182,.18);
-    border-radius:20px;
-    padding:6px 14px;
-    font-size:12.5px; color:#f9a8d4;
-    cursor:pointer; font-family:'Inter',sans-serif; font-weight:500;
-    transition:all .15s;
+/* Quick-action chip buttons (st.button rendered as pills) */
+div[data-testid="stHorizontalBlock"] div[data-testid="stButton"] button {
+    background: rgba(244,114,182,.07) !important;
+    border: 1px solid rgba(244,114,182,.18) !important;
+    border-radius: 20px !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+    color: #f9a8d4 !important;
+    font-weight: 500 !important;
+    font-family: 'Inter', sans-serif !important;
+    transition: all .15s !important;
+    white-space: nowrap !important;
+    box-shadow: none !important;
+    width: 100% !important;
 }
-.chip:hover { background:rgba(244,114,182,.16); color:#fff; border-color:rgba(244,114,182,.35); }
+div[data-testid="stHorizontalBlock"] div[data-testid="stButton"] button:hover {
+    background: rgba(244,114,182,.16) !important;
+    border-color: rgba(244,114,182,.35) !important;
+    color: #fff !important;
+}
 
 /* ── Copy / source pills ──────────────────────────────── */
 .copy-btn {
@@ -1657,17 +1665,28 @@ def page_ai():
         ("📊","Pipeline summary"), ("👤","Recent leads"), ("💼","Highest value deal"),
         ("📧","Draft follow-up email"), ("📈","Qualification tips"), ("🎯","Coaching advice"),
     ]
-    chips_html = '<div class="quick-chips">'
-    for icon, label in quick_actions:
-        chips_html += f'<span class="chip">{icon} {label}</span>'
-    chips_html += '</div>'
-    st.markdown(chips_html, unsafe_allow_html=True)
+    # Use real st.button so clicks are handled by Streamlit natively.
+    # CSS below styles them to look like the chip design.
+    cols = st.columns(len(quick_actions))
+    chosen_prompt = None
+    for col, (icon, label) in zip(cols, quick_actions):
+        with col:
+            if st.button(f"{icon} {label}", key=f"chip_{label}", use_container_width=True):
+                chosen_prompt = f"{icon} {label}"
 
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
-    if prompt := st.chat_input("Ask anything about your pipeline, leads, or deals…"):
+    # Chip click feeds into the same pipeline as a typed message
+    if chosen_prompt:
+        st.session_state["_chip_prompt"] = chosen_prompt
+        st.rerun()
+
+    # Drain a pending chip prompt (set on the previous run)
+    chip_prompt = st.session_state.pop("_chip_prompt", None)
+
+    if prompt := (chip_prompt or st.chat_input("Ask anything about your pipeline, leads, or deals…")):
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)
