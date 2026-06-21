@@ -124,13 +124,22 @@ VALID_TRANSITIONS = {
 def validate_entities(entities: dict, current_stage: str = None) -> dict:
     errors = []
 
-    # Check missing critical fields
-    for field in REQUIRED_FIELDS:
-        if not entities.get(field):
-            errors.append(f"Missing required field: '{field}'")
+    new_stage = entities.get("stage")
+    lead_id = entities.get("lead_id")
+    deal_id = entities.get("deal_id")
+    due_date = entities.get("due_date")
+
+    # Update by lead_id or deal_id, or task creation by lead_id: does not require contact/company
+    if lead_id or deal_id:
+        if not new_stage and not due_date:
+            errors.append("Missing required field: 'stage' or 'due_date'")
+    else:
+        # Create/update by name requires contact + company
+        for field in REQUIRED_FIELDS:
+            if not entities.get(field):
+                errors.append(f"Missing required field: '{field}'")
 
     # Check invalid stage transition
-    new_stage = entities.get("stage")
     if new_stage and current_stage:
         allowed = VALID_TRANSITIONS.get(current_stage, [])
         if new_stage != current_stage and new_stage not in allowed:

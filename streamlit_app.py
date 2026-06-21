@@ -601,7 +601,8 @@ def get_count(table_name: str) -> int:
 # METRICS
 # ═══════════════════════════════════════════════════════════════════════════════
 def get_pipeline_value() -> float:
-    deals_df = read_query("SELECT * FROM deals")
+    # Pipeline value = open deals only — won/lost are closed and don't belong here.
+    deals_df = read_query("SELECT * FROM deals WHERE stage = 'open'")
     if deals_df.empty:
         return 0.0
     for col in ["value", "amount", "deal_value", "estimated_value"]:
@@ -743,49 +744,250 @@ NON_CRM_RESPONSES = {
     "offtopic": "I focus on CRM tasks — leads, deals, pipeline, and follow-ups. Try asking about your sales pipeline or a specific lead.",
 }
 
-WRITE_KEYWORDS   = ["add", "create", "new lead", "insert", "update", "move", "change stage"]
+WRITE_KEYWORDS = [
+    "add", "create", "new lead", "insert", "update", "move", "change stage",
+    "log a call", "log call", "call with lead", "email lead", "log activity", "add note", "note for lead"]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
-CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
+CANCEL_KEYWORDS  = ["cancel", "no", "stop", "nevermind", "never mind", "abort"]
 DIRECT_DB_TRIGGERS = [
     "last deal", "lowest deal", "highest deal", "show deal", "show me deal",
-    "last lead", "lowest lead", "highest lead", "show lead", "show me lead",
+    "deal", "deals", "last lead", "lowest lead", "highest lead",
+    "show lead", "show me lead", "lead id", "deal id", "lead history",
+    "find lead", "find leads", "activities", "activity",
+    "tasks", "task", "notes", "note", "show tasks", "show notes",
 ]
 
+
 def classify_message(user_message: str) -> str:
-    m = user_message.lower().strip()
-    if any(t in m for t in DIRECT_DB_TRIGGERS):      return "direct_db"
-    if any(m == c or m.startswith(c) for c in CONFIRM_KEYWORDS): return "confirm"
-    if any(g in m for g in ["hi", "hello", "hey", "salam", "مرحبا"]): return "greeting"
-    if any(s in m for s in ["how are you", "who are you", "what can you do"]): return "smalltalk"
-    if any(k in m for k in DELETE_KEYWORDS):          return "delete"
-    if any(k in m for k in WRITE_KEYWORDS):           return "write"
-    if not any(k in m for k in ["lead", "deal", "pipeline", "report", "stage", "task", "status"]): return "offtopic"
+    msg = user_message.lower().strip()
+    greetings = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
+    smalltalk = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
+
+    has_pending = bool(st.session_state.get("pending_write") or st.session_state.get("pending_action"))
+    if has_pending and any(msg == c or msg.startswith(c) for c in CANCEL_KEYWORDS):
+        return "cancel"
+    if any(msg == c or msg.startswith(c) for c in CONFIRM_KEYWORDS):
+        return "confirm"
+    if any(k in msg for k in DELETE_KEYWORDS):
+        return "delete"
+    if any(k in msg for k in WRITE_KEYWORDS):
+        return "write"
+    if any(t in msg for t in DIRECT_DB_TRIGGERS):
+        return "direct_db"
+    if any(msg == g or msg.startswith(g) for g in greetings):
+        return "greeting"
+    if any(s in msg for s in smalltalk):
+        return "smalltalk"
     return "crm"
 
-def handle_direct_db(user_message: str) -> str:
-    m = user_message.lower()
-    q_last = """
-        SELECT d.id, d.value, d.stage, c.name AS co
-        FROM deals d JOIN leads l ON d.lead_id = l.id
-        JOIN companies c ON l.company_id = c.id
-        ORDER BY d.id DESC LIMIT 1
-    """
-    q_high = q_last.replace("ORDER BY d.id DESC", "ORDER BY d.value DESC")
-    q_low  = q_last.replace("ORDER BY d.id DESC", "ORDER BY d.value ASC")
 
-    if "last deal" in m:
-        df = read_query(q_last)
+def needs_rag(agent_name: str, user_message: str) -> bool:
+    always_rag = {"CRM Agent", "Lead Qualification Agent", "Follow-up Agent", "Deal Management Agent"}
+    return agent_name in always_rag
+
+
+def handle_delete(user_message: str) -> str:
+    import re
+    msg = user_message.lower()
+    if "deal" in msg:
+        if "last" in msg or "latest" in msg:
+            df = read_query("SELECT id FROM deals ORDER BY id DESC LIMIT 1")
+            if df.empty:
+                return "No deals found to delete."
+            deal_id = int(df.iloc[0]["id"])
+            execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
+            return f"✅ Deal ID {deal_id} has been deleted from the database."
+        ids = re.findall(r'\b\d+\b', msg)
+        if ids:
+            deal_id = int(ids[0])
+            execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
+            return f"✅ Deal ID {deal_id} has been deleted from the database."
+        return "Please specify which deal to delete — say 'delete deal ID 123' or 'delete the last deal'."
+    if "lead" in msg:
+        ids = re.findall(r'\b\d+\b', msg)
+        if ids:
+            lead_id = int(ids[0])
+            execute_query("DELETE FROM leads WHERE id = :id", {"id": lead_id})
+            return f"✅ Lead ID {lead_id} has been deleted from the database."
+        return "Please specify which lead to delete — say 'delete lead ID 123'."
+    return "Please specify what to delete — a deal or a lead, with its ID."
+
+
+def handle_confirm(user_message: str) -> str:
+    pending = st.session_state.get("pending_action")
+    if pending and pending.get("type") == "delete_deal":
+        deal_id = pending["deal_id"]
+        execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
+        st.session_state["pending_action"] = None
+        return f"✅ Deal ID {deal_id} has been permanently deleted from the database."
+    last = st.session_state.get("last_db_result")
+    if last:
+        return last
+    return "What would you like to do? You can show deals, leads, reports, or add/delete records."
+
+
+def format_agent_result(result: dict) -> str:
+    if not isinstance(result, dict):
+        return str(result)
+    if result.get("status") == "validation_error":
+        errors = "\n".join(f"- {e}" for e in result.get("errors", []))
+        return f"⚠️ **Validation failed:**\n\n{errors}"
+    if result.get("status") == "clarification_needed":
+        return f"🤔 **Clarification needed.**\n\n{result.get('message', '')}"
+    if result.get("error"):
+        return f"❌ **Error:** {result['error']}"
+    if "task_id" in result:
+        return (f"✅ **Follow-up task created.**\n\n"
+                f"- **Task ID:** {result.get('task_id')}\n"
+                f"- **Lead ID:** {result.get('lead_id')}\n"
+                f"- **Title:** {result.get('title')}\n"
+                f"- **Due:** {result.get('due_date')}")
+    if "activity_id" in result:
+        return (f"✅ **Activity logged.**\n\n"
+                f"- **Lead ID:** {result.get('lead_id')}\n"
+                f"- **Type:** {result.get('activity_type')}\n"
+                f"- **Note:** {result.get('note')}")
+    if "deal_id" in result:
+        action = "created" if result.get("created") else "updated"
+        return (f"✅ **Deal {action}.**\n\n"
+                f"- **Deal ID:** {result.get('deal_id')}\n"
+                f"- **Stage:** {result.get('stage')}\n"
+                f"- **Value:** {result.get('value')}")
+    if "old_status" in result:
+        return (f"✅ **Lead status updated.**\n\n"
+                f"- **Lead ID:** {result.get('lead_id')}\n"
+                f"- **{result.get('old_status')} → {result.get('new_status')}**")
+    if result.get("created") is True and "lead_id" in result:
+        return (f"✅ **Lead created successfully.**\n\n"
+                f"- **Lead ID:** {result.get('lead_id')}\n"
+                f"- **Status:** {result.get('status', 'new')}")
+    if result.get("created") is False and "lead_id" in result:
+        return (f"⚠️ **Lead already exists.**\n\n"
+                f"{result.get('message', '')}\n\n"
+                f"- **Existing Lead ID:** {result.get('lead_id')}")
+    if result.get("updated") is False:
+        return f"❌ {result.get('message', 'Record not found.')}"
+    lines = [f"- **{k.replace('_', ' ').title()}:** {v}" for k, v in result.items()]
+    return "✅ **Action completed.**\n\n" + "\n".join(lines)
+
+
+def format_deal_row(r) -> str:
+    return (f"- **Deal ID:** {r['id']}\n"
+            f"- **Company:** {r['company_name']}\n"
+            f"- **Value:** ${float(r['value']):,.0f}\n"
+            f"- **Stage:** {r['stage']}\n"
+            f"- **Close Date:** {r['expected_close_date'] or 'Not set'}")
+
+
+def handle_direct_db(user_message: str) -> str:
+    import re
+    msg = user_message.lower()
+
+    if "find lead" in msg or "find leads" in msg or "lead history" in msg:
+        search_text = msg
+        for phrase in ("find leads from", "find lead from", "find leads", "find lead",
+                       "show lead history for", "lead history for"):
+            search_text = search_text.replace(phrase, "")
+        search_text = re.sub(r"\b(for|at)\b", "", search_text)
+        search_text = re.sub(r"\s+", " ", search_text).strip()
+        df = read_query("""
+            SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+                   contacts.name AS contact_name, companies.name AS company_name
+            FROM leads
+            JOIN contacts ON leads.contact_id = contacts.id
+            JOIN companies ON leads.company_id = companies.id
+            WHERE LOWER(contacts.name) LIKE :q OR LOWER(companies.name) LIKE :q
+            ORDER BY leads.id DESC LIMIT 10
+        """, {"q": f"%{search_text.lower()}%"})
+        if df.empty:
+            return f"❌ No leads found for: {search_text}"
+        st.session_state["last_lead_id"] = int(df.iloc[0]["id"])
+        rows = [f"- **Lead ID:** {r['id']} | **Contact:** {r['contact_name']} | "
+                f"**Company:** {r['company_name']} | **Status:** {r['status']} | **Owner:** {r['owner']}"
+                for _, r in df.iterrows()]
+        return "👤 **Lead Search Results:**\n\n" + "\n".join(rows)
+
+    deal_query = """
+        SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
+               companies.name AS company_name
+        FROM deals
+        JOIN leads ON deals.lead_id = leads.id
+        JOIN companies ON leads.company_id = companies.id
+    """
+
+    id_match = re.search(r'deal\s+id\s+(\d+)', msg)
+    if id_match:
+        deal_id = int(id_match.group(1))
+        df = read_query(deal_query + " WHERE deals.id = :id", {"id": deal_id})
+        if df.empty:
+            return f"❌ Deal ID {deal_id} not found."
+        return f"📋 **Deal ID {deal_id}:**\n\n{format_deal_row(df.iloc[0])}"
+
+    if "last deal" in msg:
+        df = read_query(deal_query + " ORDER BY deals.id DESC LIMIT 1")
         if df.empty: return "No deals found."
-        return f"**Last Deal** · ID `{df.iloc[0]['id']}` · **{df.iloc[0]['co']}** · ${df.iloc[0]['value']:,.0f} · Stage: `{df.iloc[0]['stage']}`"
-    if "highest deal" in m:
-        df = read_query(q_high)
+        return f"📋 **Last Deal:**\n\n{format_deal_row(df.iloc[0])}"
+    if "lowest deal" in msg:
+        df = read_query(deal_query + " ORDER BY deals.value ASC LIMIT 1")
         if df.empty: return "No deals found."
-        return f"**Highest Deal** · ID `{df.iloc[0]['id']}` · **{df.iloc[0]['co']}** · ${df.iloc[0]['value']:,.0f} · Stage: `{df.iloc[0]['stage']}`"
-    if "lowest deal" in m:
-        df = read_query(q_low)
+        return f"📋 **Lowest Deal by Value:**\n\n{format_deal_row(df.iloc[0])}"
+    if "highest deal" in msg:
+        df = read_query(deal_query + " ORDER BY deals.value DESC LIMIT 1")
         if df.empty: return "No deals found."
-        return f"**Lowest Deal** · ID `{df.iloc[0]['id']}` · **{df.iloc[0]['co']}** · ${df.iloc[0]['value']:,.0f} · Stage: `{df.iloc[0]['stage']}`"
-    return "Query processed via database."
+        return f"📋 **Highest Deal by Value:**\n\n{format_deal_row(df.iloc[0])}"
+
+    lead_id_match = re.search(r'lead\s+id\s*[:#]?\s*(\d+)', msg)
+    if lead_id_match:
+        lead_id = int(lead_id_match.group(1))
+        df = read_query("""
+            SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+                   contacts.name AS contact_name, companies.name AS company_name
+            FROM leads
+            JOIN contacts  ON leads.contact_id  = contacts.id
+            JOIN companies ON leads.company_id = companies.id
+            WHERE leads.id = :id
+        """, {"id": lead_id})
+        if df.empty:
+            return f"❌ Lead ID {lead_id} not found."
+        r = df.iloc[0]
+        st.session_state["last_lead_id"] = lead_id
+        return (f"👤 **Lead ID {lead_id} Details:**\n\n"
+                f"- **Contact:** {r['contact_name']}\n"
+                f"- **Company:** {r['company_name']}\n"
+                f"- **Status:** {r['status']}\n"
+                f"- **Source:** {r['source']}\n"
+                f"- **Owner:** {r['owner']}\n"
+                f"- **Created At:** {r['created_at']}\n\n"
+                f"Type **activities**, **tasks**, or **deals** to see more details.")
+
+    last_lead_id = st.session_state.get("last_lead_id")
+    if any(w in msg for w in ["activit", "task", "note", "deal"]) and last_lead_id:
+        if "activit" in msg or "note" in msg:
+            df = read_query("""
+                SELECT activity_type, note, created_at FROM activities
+                WHERE lead_id = :id ORDER BY created_at DESC LIMIT 10
+            """, {"id": last_lead_id})
+            if df.empty: return f"No activities found for Lead ID {last_lead_id}."
+            rows = "\n".join(f"- **{r['activity_type']}**: {r['note']} _({r['created_at']})_" for _, r in df.iterrows())
+            return f"📋 **Activities for Lead ID {last_lead_id}:**\n\n{rows}"
+        if "task" in msg:
+            df = read_query("""
+                SELECT title, status, due_date FROM tasks
+                WHERE lead_id = :id ORDER BY due_date ASC LIMIT 10
+            """, {"id": last_lead_id})
+            if df.empty: return f"No tasks found for Lead ID {last_lead_id}."
+            rows = "\n".join(f"- **{r['title']}** — {r['status']} (due: {r['due_date']})" for _, r in df.iterrows())
+            return f"✅ **Tasks for Lead ID {last_lead_id}:**\n\n{rows}"
+        if "deal" in msg:
+            df = read_query("""
+                SELECT id, value, stage, expected_close_date FROM deals
+                WHERE lead_id = :id ORDER BY id DESC LIMIT 10
+            """, {"id": last_lead_id})
+            if df.empty: return f"No deals found for Lead ID {last_lead_id}."
+            rows = "\n".join(f"- Deal ID {r['id']}: ${float(r['value']):,.0f} — {r['stage']}" for _, r in df.iterrows())
+            return f"💼 **Deals for Lead ID {last_lead_id}:**\n\n{rows}"
+
+    return "Please specify what to show — last deal, lowest/highest deal, deal ID, lead ID, or 'activities'/'tasks' after viewing a lead."
 
 def run_manager_agent(user_message: str) -> dict:
     msg_type = classify_message(user_message)
@@ -798,14 +1000,28 @@ def run_manager_agent(user_message: str) -> dict:
     rag_context = run_rag_for_agent(selected_agent, user_message) if selected_agent != "Reporting Agent" else "Not needed."
     sources     = extract_sources(rag_context) if selected_agent != "Reporting Agent" else []
 
-    prompt = (
-        f"You are SalesNova CRM Assistant. Be professional, structured, and action-oriented.\n"
-        f"User request: {user_message}\n"
-        f"Active agent: {selected_agent}\n"
-        f"CRM context: {get_crm_context()}\n"
-        f"Knowledge base: {rag_context}\n"
-        f"Provide clear, actionable insights with specific data where possible."
-    )
+    memory_context = get_memory_context()
+    crm_context    = get_crm_context()
+
+    prompt = f"""You are SalesNova CRM Assistant — a professional sales operations AI. Respond only about CRM tasks.
+If the user sends a greeting or casual message, respond in one sentence and redirect to CRM tasks.
+
+User request: {user_message}
+Selected specialist agent: {selected_agent}
+Conversation memory (last 3 turns): {memory_context}
+Live CRM database: {crm_context}
+Sales knowledge base (RAG): {rag_context}
+
+Response rules:
+- Always respond as a professional CRM assistant, not a general chatbot.
+- Keep responses structured: use bullet points or short paragraphs.
+- For CRM questions: reference the live database numbers above — never reuse numbers from prior turns.
+- For sales strategy questions: use the RAG knowledge base above.
+- Never invent leads, deals, or policies not in the context.
+- If an email or follow-up template is available in RAG, use it directly.
+- If something critical is missing, ask for only that one thing.
+- End every response with a clear next action or question to move the sales process forward."""
+
     response = get_llm().invoke(prompt).content
     return {"agent": selected_agent, "response": response, "sources": sources}
 
@@ -1062,11 +1278,70 @@ if user_input:
             )
 
             msg_type = classify_message(user_input)
+            sources: list[str] = []
             if msg_type == "direct_db":
                 response_text = handle_direct_db(user_input)
-                sources: list[str] = []
+
+            elif msg_type == "delete":
+                _m = user_input.lower()
+                if "last" in _m and "deal" in _m:
+                    df = read_query("SELECT id, value, stage FROM deals ORDER BY id DESC LIMIT 1")
+                    if not df.empty:
+                        r = df.iloc[0]
+                        st.session_state["pending_action"] = {"type": "delete_deal", "deal_id": int(r["id"])}
+                        response_text = (f"⚠️ You are about to delete **Deal ID {r['id']}** "
+                                         f"(Value: ${float(r['value']):,.0f}, Stage: {r['stage']}).\n\n"
+                                         "Type **confirm** to proceed or **cancel** to stop.")
+                    else:
+                        response_text = "No deals found to delete."
+                else:
+                    response_text = handle_delete(user_input)
+
+            elif msg_type == "cancel":
+                if st.session_state.get("pending_write"):
+                    st.session_state["pending_write"] = None
+                    response_text = "🚫 CRM update cancelled. Nothing was written to the database."
+                elif st.session_state.get("pending_action"):
+                    st.session_state["pending_action"] = None
+                    response_text = "🚫 Action cancelled. Nothing was changed."
+                else:
+                    response_text = "There is nothing pending to cancel."
+
+            elif msg_type == "confirm":
+                from app.agents.graph import commit_agent
+                pending_write = st.session_state.get("pending_write")
+                if pending_write:
+                    agent_result = commit_agent(pending_write)
+                    st.session_state["pending_write"] = None
+                    response_text = format_agent_result(agent_result)
+                else:
+                    response_text = handle_confirm(user_input)
+
+            elif msg_type == "write":
+                if st.session_state.get("pending_write"):
+                    response_text = ("⚠️ There is already a pending CRM update.\n\n"
+                                     "Please type **confirm** to save it, or **cancel** to stop.")
+                else:
+                    from app.agents.graph import prepare_agent, describe_pending_action
+                    prepared_state = prepare_agent(user_input)
+                    validation = prepared_state.get("validation")
+                    result = prepared_state.get("result") or {}
+                    if validation and not validation["valid"]:
+                        errors = "\n".join(f"- {e}" for e in validation["errors"])
+                        response_text = f"⚠️ **Validation failed:**\n\n{errors}"
+                    elif result.get("status") == "clarification_needed":
+                        response_text = f"🤔 **Clarification needed.**\n\n{result.get('message', '')}"
+                    else:
+                        st.session_state["pending_write"] = prepared_state
+                        preview = describe_pending_action(prepared_state)
+                        response_text = (f"📝 **I'm about to:**\n\n{preview}\n\n"
+                                         "Type **confirm** to save it, or **cancel** to stop.")
+
+            elif msg_type in ("greeting", "smalltalk", "offtopic"):
+                response_text = NON_CRM_RESPONSES.get(msg_type, NON_CRM_RESPONSES["offtopic"])
+
             else:
-                result       = run_manager_agent(user_input)
+                result        = run_manager_agent(user_input)
                 response_text = result["response"]
                 sources       = result.get("sources", [])
 

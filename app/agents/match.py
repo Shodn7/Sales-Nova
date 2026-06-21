@@ -58,7 +58,9 @@ def match_or_create_lead(entities: dict, db):
         lead = same_company[0]
         return {
             "status": "found",
+            "created": False,
             "message": f"Lead already exists for {lead['contact_name']} at {lead['company_name']}",
+            "lead_id": lead.get("lead_id") or lead.get("id"),
             "lead": lead,
         }
 

@@ -35,6 +35,12 @@ def extract_node(state: AgentState) -> AgentState:
 
 
 def search_node(state: AgentState) -> AgentState:
+    intent = state.get("intent")
+
+    if intent in ("activity", "email", "report", "task"):
+        state["match_result"] = None
+        return state
+
     db = SessionLocal()
     try:
         state["match_result"] = match_or_create_lead(state["entities"], db)
@@ -83,6 +89,12 @@ def commit_node(state: AgentState) -> AgentState:
     if state.get("approval") and not state["approval"]["approved"]:
         state["result"] = {"status": "rejected", "message": "Changes rejected by user."}
         return state
+
+    match_result = state.get("match_result")
+    if state.get("intent") == "create" and match_result and ("created" in match_result or match_result.get("status") == "found"):
+        state["result"] = match_result
+        return state
+
     db = SessionLocal()
     try:
         state["result"] = route_action(state["intent"], state["entities"], db)
@@ -95,15 +107,18 @@ def commit_node(state: AgentState) -> AgentState:
 def route_after_validation(state: AgentState) -> str:
     if not state["validation"]["valid"]:
         return "error"
-    if state.get("match_result", {}).get("status") == "clarification_needed":
+    match_result = state.get("match_result") or {}
+    if match_result.get("status") == "clarification_needed":
         return "clarify"
     return "rag"
 
 
 def route_after_search(state: AgentState) -> str:
     intent = state.get("intent")
-    if intent in ("search", "report", "history"):
+
+    if intent in ("search", "report", "history", "activity", "email"):
         return "commit"
+
     return "validation"
 
 
@@ -151,3 +166,77 @@ def run_agent(user_input: str) -> dict:
     if state.get("validation") and not state["validation"]["valid"]:
         return {"status": "validation_error", "errors": state["validation"]["errors"]}
     return state.get("result", {"status": "no_result"})
+
+
+# --- Two-phase flow: prepare a structured preview, then commit on confirmation ---
+# Lets the UI show exactly what will be written *before* asking for approval,
+# and skips re-running intent/extraction on confirm (faster + deterministic).
+NO_CONFIRMATION_NEEDED = {"search", "report", "history", "activity", "email"}
+
+
+def prepare_agent(user_input: str) -> AgentState:
+    """
+    Runs everything up to (but not including) the database write: intake,
+    extraction, lead matching, validation, and RAG/approval prep.
+    The returned state can be previewed with describe_pending_action()
+    and later finalized with commit_agent().
+    """
+    state: AgentState = {"user_input": user_input}
+    state = intake_node(state)
+    state = extract_node(state)
+    state = search_node(state)
+
+    if state.get("intent") in NO_CONFIRMATION_NEEDED:
+        return state
+
+    state = validation_node(state)
+    if not state["validation"]["valid"]:
+        return state
+
+    match_result = state.get("match_result") or {}
+    if match_result.get("status") == "clarification_needed":
+        return clarify_node(state)
+
+    state = rag_node(state)
+    state = approval_node(state)
+    return state
+
+
+def commit_agent(state: AgentState) -> dict:
+    """Finalizes a state produced by prepare_agent() — performs the actual DB write."""
+    if state.get("validation") and not state["validation"]["valid"]:
+        return {"status": "validation_error", "errors": state["validation"]["errors"]}
+    if state.get("result", {}).get("status") == "clarification_needed":
+        return state["result"]
+
+    state = commit_node(state)
+    return state.get("result", {"status": "no_result"})
+
+
+def describe_pending_action(state: AgentState) -> str:
+    """Builds a short human-readable preview of what commit_agent(state) will do."""
+    intent = state.get("intent")
+    entities = state.get("entities") or {}
+
+    if intent == "create":
+        parts = [f"Create a new lead — **{entities.get('contact') or 'Unknown'}** at **{entities.get('company') or 'Unknown'}**"]
+        if entities.get("budget"):
+            parts.append(f"budget **{entities['budget']:,.0f}**")
+        if entities.get("next_action"):
+            parts.append(f"next action: *{entities['next_action']}*")
+        return ", ".join(parts)
+
+    if intent == "update":
+        if entities.get("lead_id") and entities.get("stage"):
+            return f"Move **Lead {entities['lead_id']}** to stage **{entities['stage']}**"
+        if entities.get("deal_id"):
+            return f"Update **Deal {entities['deal_id']}** → stage **{entities.get('stage') or 'unchanged'}**"
+        return "Update the matched lead/deal"
+
+    if intent == "task":
+        return (
+            f"Create a follow-up task for **Lead {entities.get('lead_id')}** — "
+            f"\"{entities.get('task_title') or 'Follow-up task'}\", due **{entities.get('due_date')}**"
+        )
+
+    return f"Perform action: **{intent}**"

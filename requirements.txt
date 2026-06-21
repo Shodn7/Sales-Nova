@@ -1,6 +1,7 @@
 streamlit
 python-dotenv
 psycopg2-binary
+pgvector
 sqlalchemy
 pandas
 
@@ -12,3 +13,5 @@ langgraph
 faiss-cpu
 openai
 tiktoken
+fastapi
+uvicorn
