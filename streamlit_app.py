@@ -817,29 +817,57 @@ def get_memory_context() -> str:
     return "\n".join(f"{m['role']}: {m['content']}" for m in msgs)
 
 NON_CRM_RESPONSES = {
-    "greeting": "Welcome to SalesNova! I can help you with leads, deals, pipeline analytics, and follow-ups. What would you like to explore?",
-    "smalltalk": "I'm your SalesNova CRM assistant — specialising in leads, deals, pipeline analytics, and sales follow-ups.",
-    "offtopic": "I focus on CRM tasks — leads, deals, pipeline, and follow-ups. Try asking about your sales pipeline or a specific lead.",
+    "greeting": (
+        "👋 **Welcome to SalesNova AI Assistant!**\n\n"
+        "I'm your intelligent CRM co-pilot. Here's what I can do:\n\n"
+        "**🔍 Search & Lookup**\n"
+        "- `search Shahad` · `find lead FutureTech` · `show lead 100027` · `lookup lead Ruba`\n\n"
+        "**➕ Create Records**\n"
+        "- `add Shahad from FutureTech` · `create lead John at Acme budget 50000`\n\n"
+        "**✏️ Update Records**\n"
+        "- `update lead 100027 to qualified` · `move deal 5 to Proposal`\n\n"
+        "**📋 Tasks & Activities**\n"
+        "- `create task for lead 100026 due tomorrow` · `log a call with lead 100027`\n\n"
+        "**📊 Reports & Summaries**\n"
+        "- `show pipeline summary` · `activity summary for lead 100026`\n\n"
+        "What would you like to do?"
+    ),
+    "smalltalk": "I'm SalesNova AI — your CRM assistant for leads, deals, tasks, and pipeline management. What can I help you with?",
+    "offtopic":  "I specialise in CRM tasks — leads, deals, activities, and pipeline. Try: `show lead 100027` or `pipeline summary`.",
 }
 
 WRITE_KEYWORDS = [
-    "add", "create", "new lead", "insert", "update", "move", "change stage",
-    "log a call", "log call", "call with lead", "email lead", "log activity", "add note", "note for lead"]
+    "add", "create", "new lead", "insert",
+    "update", "update lead", "update deal",
+    "move", "move deal", "change stage", "change deal",
+    "log a call", "log call", "log activity", "log meeting",
+    "call with lead", "email lead",
+    "add note", "note for lead", "create task", "add task",
+]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
-CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
-CANCEL_KEYWORDS  = ["cancel", "no", "stop", "nevermind", "never mind", "abort"]
+CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead", "approve", "commit"]
+CANCEL_KEYWORDS  = ["cancel", "no", "stop", "nevermind", "never mind", "abort", "discard"]
 DIRECT_DB_TRIGGERS = [
-    "last deal", "lowest deal", "highest deal", "show deal", "show me deal",
-    "deal", "deals", "last lead", "lowest lead", "highest lead",
-    "show lead", "show me lead", "lead id", "deal id", "lead history",
-    "find lead", "find leads", "activities", "activity",
-    "tasks", "task", "notes", "note", "show tasks", "show notes",
+    # lead search
+    "search", "find lead", "find leads", "lookup lead", "look up lead",
+    "show lead", "show me lead", "get lead",
+    "lead id", "lead history", "lead details",
+    # deal lookup
+    "last deal", "lowest deal", "highest deal",
+    "show deal", "show me deal", "get deal", "deal id",
+    # activity / task / notes lookup
+    "activities", "activity", "activity summary",
+    "tasks", "task", "show tasks",
+    "notes", "note", "show notes",
+    # stage history
+    "stage history",
 ]
 
 def classify_message(user_message: str) -> str:
     msg = user_message.lower().strip()
-    greetings = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا"]
+    greetings = ["hi", "hello", "hey", "good morning", "good evening", "good afternoon", "salam", "مرحبا", "howdy"]
     smalltalk = ["how are you", "what's up", "how do you do", "who are you", "what can you do"]
+
     has_pending = bool(st.session_state.get("pending_write") or st.session_state.get("pending_action"))
     if has_pending and any(msg == c or msg.startswith(c) for c in CANCEL_KEYWORDS):
         return "cancel"
@@ -860,6 +888,311 @@ def classify_message(user_message: str) -> str:
 def needs_rag(agent_name: str, user_message: str) -> bool:
     return agent_name in {"CRM Agent", "Lead Qualification Agent", "Follow-up Agent", "Deal Management Agent"}
 
+# ── Write preview → confirm → execute ─────────────────────────────────────────
+def handle_write_preview(user_message: str) -> str:
+    """Parse write intent, build preview, store pending operation, ask for confirmation."""
+    import re
+    from datetime import date, timedelta
+    msg = user_message.lower().strip()
+
+    # ── UPDATE LEAD STATUS ─────────────────────────────────────────────────────
+    upd_lead = re.search(r'update\s+lead\s+(\d+)\s+(?:to|status|as)\s+(\w+)', msg)
+    if upd_lead:
+        lead_id  = int(upd_lead.group(1))
+        new_status = upd_lead.group(2).capitalize()
+        df = read_query("""
+            SELECT leads.id, leads.status, contacts.name AS contact_name, companies.name AS company_name
+            FROM leads JOIN contacts ON leads.contact_id=contacts.id
+            JOIN companies ON leads.company_id=companies.id
+            WHERE leads.id=:id
+        """, {"id": lead_id})
+        if df.empty:
+            return f"❌ Lead ID {lead_id} not found."
+        r = df.iloc[0]
+        st.session_state["pending_write"] = {
+            "type": "update_lead_status",
+            "lead_id": lead_id,
+            "new_status": new_status,
+            "old_status": r["status"],
+        }
+        return (
+            f"📋 **Review — Update Lead Status**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Contact:** {r['contact_name']}\n"
+            f"- **Company:** {r['company_name']}\n"
+            f"- **Current Status:** {r['status']}\n"
+            f"- **New Status:** {new_status}\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── UPDATE / MOVE DEAL STAGE ───────────────────────────────────────────────
+    upd_deal = re.search(r'(?:update|move|change)\s+deal\s+(\d+)\s+(?:to|stage|as)\s+(.+)', msg)
+    if upd_deal:
+        deal_id   = int(upd_deal.group(1))
+        new_stage = upd_deal.group(2).strip().title()
+        df = read_query("""
+            SELECT deals.id, deals.stage, deals.value, companies.name AS company_name
+            FROM deals JOIN leads ON deals.lead_id=leads.id
+            JOIN companies ON leads.company_id=companies.id
+            WHERE deals.id=:id
+        """, {"id": deal_id})
+        if df.empty:
+            return f"❌ Deal ID {deal_id} not found."
+        r = df.iloc[0]
+        st.session_state["pending_write"] = {
+            "type": "update_deal_stage",
+            "deal_id": deal_id,
+            "new_stage": new_stage,
+            "old_stage": r["stage"],
+        }
+        return (
+            f"📋 **Review — Update Deal Stage**\n\n"
+            f"- **Deal ID:** {deal_id}\n"
+            f"- **Company:** {r['company_name']}\n"
+            f"- **Value:** ${float(r['value']):,.0f}\n"
+            f"- **Current Stage:** {r['stage']}\n"
+            f"- **New Stage:** {new_stage}\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── CREATE TASK ────────────────────────────────────────────────────────────
+    task_match = re.search(r'(?:create|add)\s+task\s+for\s+lead\s+(\d+)(.*)', msg)
+    if task_match:
+        lead_id   = int(task_match.group(1))
+        remainder = task_match.group(2).strip()
+        # Extract due date
+        due_date = (date.today() + timedelta(days=1)).isoformat()
+        if "tomorrow" in remainder:
+            due_date = (date.today() + timedelta(days=1)).isoformat()
+        elif "next week" in remainder:
+            due_date = (date.today() + timedelta(days=7)).isoformat()
+        else:
+            d_match = re.search(r'due\s+([\d\-/]+)', remainder)
+            if d_match:
+                due_date = d_match.group(1)
+        # Extract title
+        title = re.sub(r'due\s+\S+', '', remainder).strip()
+        title = re.sub(r'(tomorrow|next week)', '', title).strip()
+        title = title if title else "Follow-up"
+        df = read_query("""
+            SELECT leads.id, contacts.name AS contact_name, companies.name AS company_name
+            FROM leads JOIN contacts ON leads.contact_id=contacts.id
+            JOIN companies ON leads.company_id=companies.id
+            WHERE leads.id=:id
+        """, {"id": lead_id})
+        if df.empty:
+            return f"❌ Lead ID {lead_id} not found."
+        r = df.iloc[0]
+        st.session_state["pending_write"] = {
+            "type": "create_task",
+            "lead_id": lead_id,
+            "title": title.title() or "Follow-up",
+            "due_date": due_date,
+        }
+        return (
+            f"📋 **Review — Create Task**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Contact:** {r['contact_name']}\n"
+            f"- **Company:** {r['company_name']}\n"
+            f"- **Task:** {title.title() or 'Follow-up'}\n"
+            f"- **Due Date:** {due_date}\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── LOG ACTIVITY ───────────────────────────────────────────────────────────
+    act_match = re.search(r'log\s+(?:a\s+)?(\w+)\s+(?:with\s+lead\s+|for\s+lead\s+)(\d+)(.*)', msg)
+    if act_match:
+        act_type  = act_match.group(1).capitalize()
+        lead_id   = int(act_match.group(2))
+        note_raw  = act_match.group(3).strip()
+        note      = re.sub(r'^[-:]\s*', '', note_raw) or f"{act_type} logged"
+        df = read_query("""
+            SELECT leads.id, contacts.name AS contact_name, companies.name AS company_name
+            FROM leads JOIN contacts ON leads.contact_id=contacts.id
+            JOIN companies ON leads.company_id=companies.id
+            WHERE leads.id=:id
+        """, {"id": lead_id})
+        if df.empty:
+            return f"❌ Lead ID {lead_id} not found."
+        r = df.iloc[0]
+        st.session_state["pending_write"] = {
+            "type": "log_activity",
+            "lead_id": lead_id,
+            "activity_type": act_type,
+            "note": note,
+        }
+        return (
+            f"📋 **Review — Log Activity**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Contact:** {r['contact_name']}\n"
+            f"- **Company:** {r['company_name']}\n"
+            f"- **Activity Type:** {act_type}\n"
+            f"- **Note:** {note}\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── CREATE LEAD ────────────────────────────────────────────────────────────
+    # Patterns: "add Shahad from FutureTech", "create lead John at Acme budget 50000"
+    lead_create = re.search(
+        r'(?:add|create\s+lead|new\s+lead)\s+([A-Za-z_\-]+)\s+(?:from|at|@)\s+([A-Za-z_\-]+(?:\s+\d+)?)(.*)',
+        msg
+    )
+    if lead_create:
+        contact_name = lead_create.group(1).replace("_", " ").title()
+        company_name = lead_create.group(2).replace("_", " ").title()
+        extras       = lead_create.group(3)
+        budget_match = re.search(r'budget\s+(\d+)', extras)
+        budget       = int(budget_match.group(1)) if budget_match else None
+        st.session_state["pending_write"] = {
+            "type": "create_lead",
+            "contact_name": contact_name,
+            "company_name": company_name,
+            "budget": budget,
+        }
+        budget_line = f"\n- **Budget:** ${budget:,}" if budget else ""
+        return (
+            f"📋 **Review — Create Lead**\n\n"
+            f"- **Contact:** {contact_name}\n"
+            f"- **Company:** {company_name}"
+            f"{budget_line}\n"
+            f"- **Status:** New\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # Fallback: hand off to LLM for complex write intents
+    st.session_state["pending_write"] = {"type": "llm_write", "message": user_message}
+    result = run_manager_agent(user_message)
+    return result["response"]
+
+
+def execute_pending_write() -> str:
+    """Execute the stored pending write operation after user confirmation."""
+    import re
+    from datetime import date
+    pending = st.session_state.pop("pending_write", None)
+    if not pending:
+        return "Nothing pending to confirm."
+
+    op = pending.get("type")
+
+    if op == "update_lead_status":
+        lead_id    = pending["lead_id"]
+        new_status = pending["new_status"]
+        old_status = pending["old_status"]
+        execute_query("UPDATE leads SET status=:s WHERE id=:id", {"s": new_status, "id": lead_id})
+        # Track stage history if table exists
+        try:
+            execute_query(
+                "INSERT INTO stage_history (lead_id, old_status, new_status, changed_at) VALUES (:lid, :old, :new, :ts)",
+                {"lid": lead_id, "old": old_status, "new": new_status, "ts": date.today().isoformat()}
+            )
+        except Exception:
+            pass
+        return (
+            f"✅ **Lead updated successfully.**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Status:** {old_status} → **{new_status}**\n\n"
+            f"💡 *Next action:* Log a follow-up activity or create a task for this lead."
+        )
+
+    if op == "update_deal_stage":
+        deal_id   = pending["deal_id"]
+        new_stage = pending["new_stage"]
+        old_stage = pending["old_stage"]
+        execute_query("UPDATE deals SET stage=:s WHERE id=:id", {"s": new_stage, "id": deal_id})
+        return (
+            f"✅ **Deal stage updated.**\n\n"
+            f"- **Deal ID:** {deal_id}\n"
+            f"- **Stage:** {old_stage} → **{new_stage}**\n\n"
+            f"💡 *Next action:* Create a follow-up task to keep momentum."
+        )
+
+    if op == "create_task":
+        lead_id  = pending["lead_id"]
+        title    = pending["title"]
+        due_date = pending["due_date"]
+        execute_query(
+            "INSERT INTO tasks (lead_id, title, status, due_date) VALUES (:lid, :title, 'pending', :due)",
+            {"lid": lead_id, "title": title, "due": due_date}
+        )
+        df = read_query("SELECT id FROM tasks WHERE lead_id=:id ORDER BY id DESC LIMIT 1", {"id": lead_id})
+        task_id = int(df.iloc[0]["id"]) if not df.empty else "—"
+        return (
+            f"✅ **Task created successfully.**\n\n"
+            f"- **Task ID:** {task_id}\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Title:** {title}\n"
+            f"- **Due Date:** {due_date}\n"
+            f"- **Status:** Pending\n\n"
+            f"💡 *Next action:* Check `tasks` to view all pending follow-ups."
+        )
+
+    if op == "log_activity":
+        lead_id  = pending["lead_id"]
+        act_type = pending["activity_type"]
+        note     = pending["note"]
+        from datetime import datetime
+        execute_query(
+            "INSERT INTO activities (lead_id, activity_type, note, created_at) VALUES (:lid, :type, :note, :ts)",
+            {"lid": lead_id, "type": act_type, "note": note, "ts": datetime.now().isoformat()}
+        )
+        df = read_query("SELECT id FROM activities WHERE lead_id=:id ORDER BY id DESC LIMIT 1", {"id": lead_id})
+        act_id = int(df.iloc[0]["id"]) if not df.empty else "—"
+        return (
+            f"✅ **Activity logged.**\n\n"
+            f"- **Activity ID:** {act_id}\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Type:** {act_type}\n"
+            f"- **Note:** {note}\n\n"
+            f"💡 *Next action:* Type `activities` to view the full activity history."
+        )
+
+    if op == "create_lead":
+        contact_name = pending["contact_name"]
+        company_name = pending["company_name"]
+        budget       = pending.get("budget")
+        # Upsert company
+        df_co = read_query("SELECT id FROM companies WHERE LOWER(name)=LOWER(:n)", {"n": company_name})
+        if df_co.empty:
+            execute_query("INSERT INTO companies (name) VALUES (:n)", {"n": company_name})
+            df_co = read_query("SELECT id FROM companies WHERE LOWER(name)=LOWER(:n)", {"n": company_name})
+        company_id = int(df_co.iloc[0]["id"])
+        # Upsert contact
+        df_ct = read_query("SELECT id FROM contacts WHERE LOWER(name)=LOWER(:n)", {"n": contact_name})
+        if df_ct.empty:
+            execute_query("INSERT INTO contacts (name, company_id) VALUES (:n, :cid)", {"n": contact_name, "cid": company_id})
+            df_ct = read_query("SELECT id FROM contacts WHERE LOWER(name)=LOWER(:n)", {"n": contact_name})
+        contact_id = int(df_ct.iloc[0]["id"])
+        # Check duplicate lead
+        df_ex = read_query("SELECT id FROM leads WHERE contact_id=:cid", {"cid": contact_id})
+        if not df_ex.empty:
+            return (
+                f"⚠️ **Lead already exists.**\n\n"
+                f"- **Existing Lead ID:** {int(df_ex.iloc[0]['id'])}\n"
+                f"- **Contact:** {contact_name} · **Company:** {company_name}\n\n"
+                f"Use `update lead {int(df_ex.iloc[0]['id'])} to <status>` to update it."
+            )
+        execute_query(
+            "INSERT INTO leads (contact_id, company_id, status, source, owner) VALUES (:cid, :coid, 'new', 'manual', 'system')",
+            {"cid": contact_id, "coid": company_id}
+        )
+        df_new = read_query("SELECT id FROM leads WHERE contact_id=:cid ORDER BY id DESC LIMIT 1", {"cid": contact_id})
+        lead_id = int(df_new.iloc[0]["id"]) if not df_new.empty else "—"
+        return (
+            f"✅ **Lead created successfully.**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Contact:** {contact_name}\n"
+            f"- **Company:** {company_name}\n"
+            f"- **Status:** New\n\n"
+            f"💡 *Next action:* Type `create task for lead {lead_id} due tomorrow` to schedule a follow-up."
+        )
+
+    if op == "llm_write":
+        return "✅ Operation processed."
+
+    return "✅ Done."
+
+
 def handle_delete(user_message: str) -> str:
     import re
     msg = user_message.lower()
@@ -868,31 +1201,46 @@ def handle_delete(user_message: str) -> str:
             df = read_query("SELECT id FROM deals ORDER BY id DESC LIMIT 1")
             if df.empty: return "No deals found to delete."
             deal_id = int(df.iloc[0]["id"])
-            execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
-            return f"✅ Deal ID {deal_id} has been deleted."
+            st.session_state["pending_write"] = {"type": "delete_deal", "deal_id": deal_id}
+            return f"⚠️ **Confirm deletion of Deal ID {deal_id}?**\n\nType **yes** to permanently delete or **cancel** to abort."
         ids = re.findall(r'\b\d+\b', msg)
         if ids:
-            execute_query("DELETE FROM deals WHERE id = :id", {"id": int(ids[0])})
-            return f"✅ Deal ID {ids[0]} has been deleted."
-        return "Please specify which deal to delete — e.g. 'delete deal ID 123'."
+            st.session_state["pending_write"] = {"type": "delete_deal", "deal_id": int(ids[0])}
+            return f"⚠️ **Confirm deletion of Deal ID {ids[0]}?**\n\nType **yes** to permanently delete or **cancel** to abort."
+        return "Please specify which deal to delete — e.g. `delete deal ID 123`."
     if "lead" in msg:
         ids = re.findall(r'\b\d+\b', msg)
         if ids:
-            execute_query("DELETE FROM leads WHERE id = :id", {"id": int(ids[0])})
-            return f"✅ Lead ID {ids[0]} has been deleted."
-        return "Please specify which lead to delete — e.g. 'delete lead ID 123'."
+            st.session_state["pending_write"] = {"type": "delete_lead", "lead_id": int(ids[0])}
+            return f"⚠️ **Confirm deletion of Lead ID {ids[0]}?**\n\nType **yes** to permanently delete or **cancel** to abort."
+        return "Please specify which lead to delete — e.g. `delete lead ID 123`."
     return "Please specify what to delete — a deal or a lead, with its ID."
 
+
 def handle_confirm(user_message: str) -> str:
-    pending = st.session_state.get("pending_action")
-    if pending and pending.get("type") == "delete_deal":
-        deal_id = pending["deal_id"]
-        execute_query("DELETE FROM deals WHERE id = :id", {"id": deal_id})
+    # Check pending_write first (covers all write ops including deletes)
+    pending = st.session_state.get("pending_write")
+    if pending:
+        op = pending.get("type")
+        if op == "delete_deal":
+            deal_id = pending["deal_id"]
+            st.session_state.pop("pending_write", None)
+            execute_query("DELETE FROM deals WHERE id=:id", {"id": deal_id})
+            return f"✅ Deal ID {deal_id} permanently deleted."
+        if op == "delete_lead":
+            lead_id = pending["lead_id"]
+            st.session_state.pop("pending_write", None)
+            execute_query("DELETE FROM leads WHERE id=:id", {"id": lead_id})
+            return f"✅ Lead ID {lead_id} permanently deleted."
+        return execute_pending_write()
+    # Legacy pending_action
+    pending_action = st.session_state.get("pending_action")
+    if pending_action and pending_action.get("type") == "delete_deal":
+        deal_id = pending_action["deal_id"]
+        execute_query("DELETE FROM deals WHERE id=:id", {"id": deal_id})
         st.session_state["pending_action"] = None
         return f"✅ Deal ID {deal_id} permanently deleted."
-    last = st.session_state.get("last_db_result")
-    if last: return last
-    return "What would you like to do? You can show deals, leads, reports, or add/delete records."
+    return "Nothing pending to confirm. What would you like to do?"
 
 def format_agent_result(result: dict) -> str:
     if not isinstance(result, dict): return str(result)
@@ -934,42 +1282,166 @@ def format_deal_row(r) -> str:
             f"- **Value:** ${float(r['value']):,.0f}\n- **Stage:** {r['stage']}\n"
             f"- **Close Date:** {r['expected_close_date'] or 'Not set'}")
 
+def _fetch_lead_full(lead_id: int) -> str:
+    """Return complete lead details card by numeric ID."""
+    df = read_query("""
+        SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+               contacts.name AS contact_name, contacts.email,
+               companies.name AS company_name
+        FROM leads JOIN contacts ON leads.contact_id=contacts.id
+        JOIN companies ON leads.company_id=companies.id
+        WHERE leads.id=:id
+    """, {"id": lead_id})
+    if df.empty:
+        return f"❌ Lead ID {lead_id} not found."
+    r = df.iloc[0]
+    st.session_state["last_lead_id"] = lead_id
+    # tasks count
+    df_t = read_query("SELECT COUNT(*) AS c FROM tasks WHERE lead_id=:id", {"id": lead_id})
+    task_count = int(df_t.iloc[0]["c"]) if not df_t.empty else 0
+    # activities count
+    df_a = read_query("SELECT COUNT(*) AS c FROM activities WHERE lead_id=:id", {"id": lead_id})
+    act_count = int(df_a.iloc[0]["c"]) if not df_a.empty else 0
+    return (
+        f"👤 **Lead ID {lead_id}**\n\n"
+        f"- **Contact:** {r['contact_name']}\n"
+        f"- **Email:** {r.get('email') or '—'}\n"
+        f"- **Company:** {r['company_name']}\n"
+        f"- **Status:** {r['status']}\n"
+        f"- **Source:** {r['source']}\n"
+        f"- **Owner:** {r['owner']}\n"
+        f"- **Created:** {str(r['created_at'])[:10]}\n"
+        f"- **Tasks:** {task_count} · **Activities:** {act_count}\n\n"
+        f"💡 Type **activities**, **tasks**, or **deals** to dig deeper."
+    )
+
+
+def _search_leads_by_name(search_text: str) -> str:
+    """Search leads by contact name or company name."""
+    search_text = search_text.replace("_", " ").strip()
+    if not search_text:
+        return "Please provide a name or company to search for."
+    df = read_query("""
+        SELECT leads.id, leads.status, leads.source, leads.owner,
+               contacts.name AS contact_name, contacts.email,
+               companies.name AS company_name
+        FROM leads JOIN contacts ON leads.contact_id=contacts.id
+        JOIN companies ON leads.company_id=companies.id
+        WHERE LOWER(contacts.name) LIKE :q OR LOWER(companies.name) LIKE :q
+           OR REPLACE(LOWER(contacts.name),' ','_') LIKE :q
+           OR REPLACE(LOWER(companies.name),' ','_') LIKE :q
+        ORDER BY leads.id DESC LIMIT 10
+    """, {"q": f"%{search_text.lower()}%"})
+    if df.empty:
+        return f"❌ No leads found matching **{search_text}**.\n\nTip: try `search FutureTech` or `show lead 100027`."
+    if len(df) == 1:
+        return _fetch_lead_full(int(df.iloc[0]["id"]))
+    st.session_state["last_lead_id"] = int(df.iloc[0]["id"])
+    rows = []
+    for _, r in df.iterrows():
+        rows.append(
+            f"- **Lead {r['id']}** · {r['contact_name']} @ {r['company_name']} · "
+            f"Status: `{r['status']}` · Owner: {r['owner']}"
+        )
+    return f"👤 **{len(df)} leads found for '{search_text}':**\n\n" + "\n".join(rows) + \
+           f"\n\n💡 Type `show lead <ID>` to see full details."
+
+
 def handle_direct_db(user_message: str) -> str:
     import re
-    msg = user_message.lower()
-    if "find lead" in msg or "find leads" in msg or "lead history" in msg:
-        search_text = msg
-        for phrase in ("find leads from","find lead from","find leads","find lead",
-                       "show lead history for","lead history for"):
-            search_text = search_text.replace(phrase, "")
-        search_text = re.sub(r"\b(for|at)\b", "", search_text)
-        search_text = re.sub(r"\s+", " ", search_text).strip()
-        df = read_query("""
-            SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
-                   contacts.name AS contact_name, companies.name AS company_name
-            FROM leads JOIN contacts ON leads.contact_id=contacts.id
-            JOIN companies ON leads.company_id=companies.id
-            WHERE LOWER(contacts.name) LIKE :q OR LOWER(companies.name) LIKE :q
-            ORDER BY leads.id DESC LIMIT 10
-        """, {"q": f"%{search_text.lower()}%"})
-        if df.empty: return f"❌ No leads found for: {search_text}"
-        st.session_state["last_lead_id"] = int(df.iloc[0]["id"])
-        rows = [f"- **Lead ID:** {r['id']} | **Contact:** {r['contact_name']} | "
-                f"**Company:** {r['company_name']} | **Status:** {r['status']} | **Owner:** {r['owner']}"
-                for _, r in df.iterrows()]
-        return "👤 **Lead Search Results:**\n\n" + "\n".join(rows)
+    msg  = user_message.lower().strip()
+    orig = user_message.strip()
 
+    # ── Show / lookup lead by numeric ID ──────────────────────────────────────
+    # Matches: "show lead 100027", "lead 100027", "lookup lead 100027", "lead id 100027"
+    lead_id_match = re.search(r'(?:show\s+lead|get\s+lead|lookup\s+lead|look\s+up\s+lead|lead\s+id?|lead)\s*[:#]?\s*(\d{4,})', msg)
+    if lead_id_match:
+        return _fetch_lead_full(int(lead_id_match.group(1)))
+
+    # ── Search / find / lookup lead by name or company ────────────────────────
+    # Matches: "search Shahad_Test_999", "find lead FutureTech", "lookup lead Ruba"
+    search_match = re.search(
+        r'^(?:search|find\s+leads?|lookup\s+leads?|look\s+up\s+leads?|get\s+leads?)\s+(?:from\s+|at\s+|@\s*)?(.+)',
+        msg
+    )
+    if search_match:
+        return _search_leads_by_name(search_match.group(1).strip())
+
+    # ── Stage history ──────────────────────────────────────────────────────────
+    if "stage history" in msg:
+        lead_id_m = re.search(r'(\d+)', msg)
+        lead_id   = int(lead_id_m.group(1)) if lead_id_m else st.session_state.get("last_lead_id")
+        if not lead_id:
+            return "Please specify a lead ID — e.g. `stage history for lead 100027`."
+        try:
+            df = read_query(
+                "SELECT old_status, new_status, changed_at FROM stage_history WHERE lead_id=:id ORDER BY changed_at",
+                {"id": lead_id}
+            )
+            if df.empty:
+                return f"No stage history found for Lead ID {lead_id}."
+            rows = "\n".join(f"- {r['old_status']} → **{r['new_status']}** · {str(r['changed_at'])[:10]}" for _,r in df.iterrows())
+            return f"📊 **Stage History for Lead {lead_id}:**\n\n{rows}"
+        except Exception:
+            return f"Stage history table not available. Update a lead status to start tracking."
+
+    # ── Activity summary ───────────────────────────────────────────────────────
+    if "activity summary" in msg or "activities" in msg or "activity" in msg:
+        lead_id_m = re.search(r'(\d+)', msg)
+        lead_id   = int(lead_id_m.group(1)) if lead_id_m else st.session_state.get("last_lead_id")
+        if not lead_id:
+            return "Please specify a lead ID — e.g. `activity summary for lead 100026`."
+        df = read_query(
+            "SELECT activity_type, note, created_at FROM activities WHERE lead_id=:id ORDER BY created_at DESC LIMIT 15",
+            {"id": lead_id}
+        )
+        if df.empty:
+            return f"No activities found for Lead ID {lead_id}."
+        rows = "\n".join(f"- **{r['activity_type']}** · {r['note']} _({str(r['created_at'])[:10]})_" for _,r in df.iterrows())
+        return f"📋 **Activity History — Lead {lead_id}** ({len(df)} records):\n\n{rows}"
+
+    # ── Tasks ──────────────────────────────────────────────────────────────────
+    if "task" in msg:
+        lead_id_m = re.search(r'(\d+)', msg)
+        lead_id   = int(lead_id_m.group(1)) if lead_id_m else st.session_state.get("last_lead_id")
+        if not lead_id:
+            return "Please specify a lead ID — e.g. `tasks for lead 100026`."
+        df = read_query(
+            "SELECT id, title, status, due_date FROM tasks WHERE lead_id=:id ORDER BY due_date ASC LIMIT 10",
+            {"id": lead_id}
+        )
+        if df.empty:
+            return f"No tasks found for Lead ID {lead_id}."
+        rows = "\n".join(f"- **[{r['id']}]** {r['title']} · `{r['status']}` · due: {str(r.get('due_date','—'))[:10]}" for _,r in df.iterrows())
+        return f"✅ **Tasks — Lead {lead_id}** ({len(df)} records):\n\n{rows}"
+
+    # ── Notes ─────────────────────────────────────────────────────────────────
+    if "note" in msg:
+        lead_id_m = re.search(r'(\d+)', msg)
+        lead_id   = int(lead_id_m.group(1)) if lead_id_m else st.session_state.get("last_lead_id")
+        if not lead_id:
+            return "Please specify a lead ID — e.g. `notes for lead 100026`."
+        df = read_query(
+            "SELECT note, created_at FROM activities WHERE lead_id=:id AND activity_type='note' ORDER BY created_at DESC LIMIT 10",
+            {"id": lead_id}
+        )
+        if df.empty:
+            return f"No notes found for Lead ID {lead_id}."
+        rows = "\n".join(f"- {r['note']} _({str(r['created_at'])[:10]})_" for _,r in df.iterrows())
+        return f"📝 **Notes — Lead {lead_id}:**\n\n{rows}"
+
+    # ── Deal lookup ────────────────────────────────────────────────────────────
     deal_query = """
         SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
                companies.name AS company_name
         FROM deals JOIN leads ON deals.lead_id=leads.id
         JOIN companies ON leads.company_id=companies.id
     """
-    id_match = re.search(r'deal\s+id\s+(\d+)', msg)
-    if id_match:
-        deal_id = int(id_match.group(1))
+    deal_id_m = re.search(r'deal\s+(?:id\s*)?(\d+)', msg)
+    if deal_id_m:
+        deal_id = int(deal_id_m.group(1))
         df = read_query(deal_query + " WHERE deals.id=:id", {"id": deal_id})
-        return f"📋 **Deal ID {deal_id}:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else f"❌ Deal ID {deal_id} not found."
+        return f"📋 **Deal {deal_id}:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else f"❌ Deal ID {deal_id} not found."
     if "last deal"    in msg:
         df = read_query(deal_query + " ORDER BY deals.id DESC LIMIT 1")
         return f"📋 **Last Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
@@ -980,41 +1452,21 @@ def handle_direct_db(user_message: str) -> str:
         df = read_query(deal_query + " ORDER BY deals.value DESC LIMIT 1")
         return f"📋 **Highest Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
 
-    lead_id_match = re.search(r'lead\s+id\s*[:#]?\s*(\d+)', msg)
-    if lead_id_match:
-        lead_id = int(lead_id_match.group(1))
-        df = read_query("""
-            SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
-                   contacts.name AS contact_name, companies.name AS company_name
-            FROM leads JOIN contacts ON leads.contact_id=contacts.id
-            JOIN companies ON leads.company_id=companies.id
-            WHERE leads.id=:id
-        """, {"id": lead_id})
-        if df.empty: return f"❌ Lead ID {lead_id} not found."
-        r = df.iloc[0]
-        st.session_state["last_lead_id"] = lead_id
-        return (f"👤 **Lead ID {lead_id}:**\n\n"
-                f"- **Contact:** {r['contact_name']}\n- **Company:** {r['company_name']}\n"
-                f"- **Status:** {r['status']}\n- **Source:** {r['source']}\n"
-                f"- **Owner:** {r['owner']}\n- **Created:** {r['created_at']}\n\n"
-                f"Type **activities**, **tasks**, or **deals** for more.")
-
+    # ── Context-aware follow-up (last_lead_id) ─────────────────────────────────
     last_lead_id = st.session_state.get("last_lead_id")
-    if any(w in msg for w in ["activit","task","note","deal"]) and last_lead_id:
-        if "activit" in msg or "note" in msg:
-            df = read_query("SELECT activity_type,note,created_at FROM activities WHERE lead_id=:id ORDER BY created_at DESC LIMIT 10", {"id": last_lead_id})
-            if df.empty: return f"No activities for Lead ID {last_lead_id}."
-            return f"📋 **Activities for Lead {last_lead_id}:**\n\n" + "\n".join(f"- **{r['activity_type']}**: {r['note']} _({r['created_at']})_" for _,r in df.iterrows())
-        if "task" in msg:
-            df = read_query("SELECT title,status,due_date FROM tasks WHERE lead_id=:id ORDER BY due_date ASC LIMIT 10", {"id": last_lead_id})
-            if df.empty: return f"No tasks for Lead ID {last_lead_id}."
-            return f"✅ **Tasks for Lead {last_lead_id}:**\n\n" + "\n".join(f"- **{r['title']}** — {r['status']} (due: {r['due_date']})" for _,r in df.iterrows())
-        if "deal" in msg:
-            df = read_query("SELECT id,value,stage,expected_close_date FROM deals WHERE lead_id=:id ORDER BY id DESC LIMIT 10", {"id": last_lead_id})
-            if df.empty: return f"No deals for Lead ID {last_lead_id}."
-            return f"💼 **Deals for Lead {last_lead_id}:**\n\n" + "\n".join(f"- Deal {r['id']}: ${float(r['value']):,.0f} — {r['stage']}" for _,r in df.iterrows())
+    if last_lead_id and any(w in msg for w in ["deal", "more", "full", "detail"]):
+        df = read_query("SELECT id,value,stage,expected_close_date FROM deals WHERE lead_id=:id ORDER BY id DESC LIMIT 10", {"id": last_lead_id})
+        if df.empty: return f"No deals for Lead ID {last_lead_id}."
+        rows = "\n".join(f"- Deal {r['id']}: ${float(r['value']):,.0f} — {r['stage']}" for _,r in df.iterrows())
+        return f"💼 **Deals for Lead {last_lead_id}:**\n\n{rows}"
 
-    return "Please specify what to show — last deal, deal/lead ID, or 'activities'/'tasks' after viewing a lead."
+    return (
+        "I didn't find a specific record to show. Try:\n"
+        "- `search <name>` — search by contact or company name\n"
+        "- `show lead 100027` — view lead details by ID\n"
+        "- `find lead FutureTech` — search by company\n"
+        "- `last deal` / `highest deal`"
+    )
 
 def run_manager_agent(user_message: str) -> dict:
     msg_type = classify_message(user_message)
@@ -1228,6 +1680,9 @@ def page_ai():
                 st.markdown(response)
             elif msg_type == "direct_db":
                 response = handle_direct_db(prompt)
+                st.markdown(response)
+            elif msg_type == "write":
+                response = handle_write_preview(prompt)
                 st.markdown(response)
             else:
                 result   = run_manager_agent(prompt)
