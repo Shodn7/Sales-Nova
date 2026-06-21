@@ -1,86 +1,44 @@
 from __future__ import annotations
 
-from functools import lru_cache
-from pathlib import Path
-
 from dotenv import load_dotenv
-from langchain_community.vectorstores import FAISS
-from langchain_core.documents import Document
 from langchain_core.tools import tool
 from langchain_openai import OpenAIEmbeddings
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from sqlalchemy import text
 
+from app.db.database import SessionLocal
 
 load_dotenv()
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-KNOWLEDGE_DIR = PROJECT_ROOT / "data" / "knowledge_base"
-
-
-def load_knowledge_files() -> list[Document]:
-    documents: list[Document] = []
-
-    for file_path in KNOWLEDGE_DIR.glob("*.txt"):
-        text = file_path.read_text(encoding="utf-8")
-
-        documents.append(
-            Document(
-                page_content=text,
-                metadata={
-                    "source": file_path.name,
-                    "path": str(file_path),
-                },
-            )
-        )
-
-    if not documents:
-        raise FileNotFoundError(
-            f"No .txt files found in knowledge base folder: {KNOWLEDGE_DIR}"
-        )
-
-    return documents
-
-
-@lru_cache(maxsize=1)
-def build_vectorstore() -> FAISS:
-    documents = load_knowledge_files()
-
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=800,
-        chunk_overlap=120,
-    )
-
-    chunks = splitter.split_documents(documents)
-
-    embeddings = OpenAIEmbeddings(
-        model="text-embedding-3-small"
-    )
-
-    vectorstore = FAISS.from_documents(
-        documents=chunks,
-        embedding=embeddings,
-    )
-
-    return vectorstore
+EMBEDDING_MODEL = "text-embedding-3-small"
+embeddings_model = OpenAIEmbeddings(model=EMBEDDING_MODEL)
 
 
 def search_knowledge(query: str, k: int = 4) -> str:
-    vectorstore = build_vectorstore()
+    query_vector = embeddings_model.embed_query(query)
 
-    results = vectorstore.similarity_search(query, k=k)
+    db = SessionLocal()
+    try:
+        rows = db.execute(
+            text(
+                "SELECT source, content FROM rag_documents "
+                "ORDER BY embedding <=> CAST(:query_vector AS vector) "
+                "LIMIT :k"
+            ),
+            {"query_vector": str(query_vector), "k": k},
+        ).fetchall()
+    finally:
+        db.close()
 
-    if not results:
+    if not rows:
         return "No relevant knowledge found."
 
     formatted_results: list[str] = []
 
-    for index, doc in enumerate(results, start=1):
-        source = doc.metadata.get("source", "unknown_source")
-
+    for index, (source, content) in enumerate(rows, start=1):
         formatted_results.append(
             f"Result {index}\n"
             f"Source: {source}\n"
-            f"Content:\n{doc.page_content}"
+            f"Content:\n{content}"
         )
 
     return "\n\n---\n\n".join(formatted_results)

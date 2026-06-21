@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import date, timedelta
 from app.llm.openai_client import chat_with_gpt
 
 
@@ -58,7 +59,11 @@ def extract_entities(user_input: str) -> dict:
             "stage":   stage_match.group(1).strip() if stage_match else None,
         }
 
-    prompt = f"""Extract CRM entities from the following message and return a JSON object with these fields:
+    today = date.today().isoformat()
+
+    prompt = f"""Today's date is {today}.
+
+Extract CRM entities from the following message and return a JSON object with these fields:
 - lead_id
 - company
 - contact
@@ -67,28 +72,36 @@ def extract_entities(user_input: str) -> dict:
 - stage
 - next_action
 - activity_type
+- due_date
+- task_title
 
 Rules:
 - Return only valid JSON, no extra text.
 - If a field is not mentioned, set its value to null.
 - For update messages like "update X at Y to qualified", X is contact, Y is company, and qualified is stage.
 - For "update lead 100026 to qualified", lead_id is 100026 and stage is qualified.
+- due_date is for follow-up tasks. Resolve any relative date ("tomorrow", "next Monday", "in 3 days", "end of the month")
+  to an absolute date in YYYY-MM-DD format, using today's date above as the reference point.
+- task_title is the short description of the task, if mentioned (e.g. "send proposal"). Otherwise null.
 
 Examples:
 Message: "Add Sara from TechCorp, interested in AI training, budget 15000, schedule a demo"
-Output: {{"lead_id": null, "company": "TechCorp", "contact": "Sara", "interest": "AI training", "budget": 15000, "stage": null, "next_action": "schedule a demo", "activity_type": null}}
+Output: {{"lead_id": null, "company": "TechCorp", "contact": "Sara", "interest": "AI training", "budget": 15000, "stage": null, "next_action": "schedule a demo", "activity_type": null, "due_date": null, "task_title": null}}
 
 Message: "Log a call with Ahmed at GlobalBank, deal is in negotiation"
-Output: {{"lead_id": null, "company": "GlobalBank", "contact": "Ahmed", "interest": null, "budget": null, "stage": "negotiation", "next_action": null, "activity_type": "call"}}
+Output: {{"lead_id": null, "company": "GlobalBank", "contact": "Ahmed", "interest": null, "budget": null, "stage": "negotiation", "next_action": null, "activity_type": "call", "due_date": null, "task_title": null}}
 
 Message: "New lead from Riyadh Tech, contact is Mona, around 50k budget"
-Output: {{"lead_id": null, "company": "Riyadh Tech", "contact": "Mona", "interest": null, "budget": 50000, "stage": null, "next_action": null, "activity_type": null}}
+Output: {{"lead_id": null, "company": "Riyadh Tech", "contact": "Mona", "interest": null, "budget": 50000, "stage": null, "next_action": null, "activity_type": null, "due_date": null, "task_title": null}}
 
 Message: "update shahad_final_2026_test_999999 at future_company_999999 to qualified"
-Output: {{"lead_id": null, "company": "future_company_999999", "contact": "shahad_final_2026_test_999999", "interest": null, "budget": null, "stage": "qualified", "next_action": null, "activity_type": null}}
+Output: {{"lead_id": null, "company": "future_company_999999", "contact": "shahad_final_2026_test_999999", "interest": null, "budget": null, "stage": "qualified", "next_action": null, "activity_type": null, "due_date": null, "task_title": null}}
 
 Message: "update lead 100026 to qualified"
-Output: {{"lead_id": 100026, "company": null, "contact": null, "interest": null, "budget": null, "stage": "qualified", "next_action": null, "activity_type": null}}
+Output: {{"lead_id": 100026, "company": null, "contact": null, "interest": null, "budget": null, "stage": "qualified", "next_action": null, "activity_type": null, "due_date": null, "task_title": null}}
+
+Message: "create task for lead 100026 due tomorrow"
+Output: {{"lead_id": 100026, "company": null, "contact": null, "interest": null, "budget": null, "stage": null, "next_action": null, "activity_type": null, "due_date": "{(date.today() + timedelta(days=1)).isoformat()}", "task_title": null}}
 
 Message: "{user_input}"
 """

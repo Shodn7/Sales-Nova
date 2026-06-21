@@ -69,7 +69,9 @@ def get_count(table_name: str) -> int:
 
 
 def get_pipeline_value() -> float:
-    deals_df = read_query("SELECT * FROM deals")
+    # Pipeline value = open deals only. Won/lost deals are closed and don't
+    # belong in a "what's still in the pipeline" figure.
+    deals_df = read_query("SELECT * FROM deals WHERE stage = 'open'")
 
     if deals_df.empty:
         return 0
@@ -254,14 +256,6 @@ def classify_message(user_message: str) -> str:
         "who are you", "what can you do"
     ]
 
-    crm_keywords = [
-        "lead", "deal", "contact", "company", "pipeline", "report", "stage",
-        "email", "follow", "budget", "proposal", "qualify", "value",
-        "task", "activity", "activities", "call", "meeting", "note", "notes",
-        "dashboard", "last", "lowest", "highest", "retrieve", "get",
-        "show", "find", "list", "history", "summary", "deals", "leads", "tasks"
-    ]
-
     # Cancel takes priority over confirm/everything else while a pending action exists
     has_pending = bool(st.session_state.get("pending_write") or st.session_state.get("pending_action"))
     if has_pending and any(msg == c or msg.startswith(c) for c in CANCEL_KEYWORDS):
@@ -289,9 +283,9 @@ def classify_message(user_message: str) -> str:
     if any(s in msg for s in smalltalk):
         return "smalltalk"
 
-    if not any(k in msg for k in crm_keywords):
-        return "offtopic"
-
+    # Don't hard-reject as offtopic just because no exact keyword matched —
+    # phrasing varies too much for a fixed list to cover. Let the LLM-backed
+    # agent (which has the full CRM system prompt) make that call instead.
     return "crm"
 
 
@@ -666,17 +660,19 @@ Sales knowledge base (RAG):
 Response rules:
 - Always respond as a professional CRM assistant, not a general chatbot.
 - Keep responses structured: use bullet points or short paragraphs.
-- For CRM questions: reference the live database numbers above.
+- For CRM questions: reference the live database numbers above — pull the actual figures from "Live CRM database" each time, never reuse a number from a previous turn or from an example below.
 - For sales strategy questions: use the RAG knowledge base above.
 - Never invent leads, deals, or policies that are not in the context.
 - If an email or follow-up template is available in RAG, use it directly — do not ask for more info.
 - If something critical is missing (like a client name for a specific email), ask for only that one thing.
+- If the message is short, ambiguous, or unclear (e.g. "no", "ok", "what?") and doesn't map to any CRM action, ask a brief clarifying question instead of defaulting to a greeting or summary.
 - End every response with a clear next action or question to move the sales process forward.
 
-Examples of professional responses:
-- Greeting → "Welcome to SalesNova. You have 100,018 active leads and a pipeline value of 25.5B. How can I help you today — leads, deals, reports, or follow-ups?"
+Examples of professional response STYLE (the bracketed parts are placeholders — always substitute the real numbers from the Live CRM database section, never these literal values):
+- Greeting → "Welcome to SalesNova. You have [actual lead count] active leads and a pipeline value of [actual pipeline value]. How can I help you today — leads, deals, reports, or follow-ups?"
 - Lead question → "Based on your CRM data, here are the relevant leads: [details]. Recommended next action: schedule a follow-up call within 48 hours."
-- Report request → "Here is your pipeline summary: [numbers]. Conversion rate is 16.7%. Top stage by volume: Lost (16,792 leads). Do you want a breakdown by owner or source?"
+- Report request → "Here is your pipeline summary: [actual numbers from context]. Do you want a breakdown by owner or source?"
+- Ambiguous message → "I'm not sure what you'd like to do — could you clarify? For example: check a lead, update a deal, or view a report."
 """
 
     llm_response = get_llm().invoke(prompt).content
@@ -798,12 +794,12 @@ if user_input:
                     response = "There is nothing pending to cancel."
 
             elif msg_type == "confirm":
-                from app.agents.graph import run_agent
+                from app.agents.graph import commit_agent
 
                 pending_write = st.session_state.get("pending_write")
 
                 if pending_write:
-                    agent_result = run_agent(pending_write)
+                    agent_result = commit_agent(pending_write)
                     st.session_state["pending_write"] = None
                     response = format_agent_result(agent_result)
 
@@ -817,13 +813,24 @@ if user_input:
                         "Please type **confirm** to save it, or **cancel** to stop before sending a new write request."
                     )
                 else:
-                    st.session_state["pending_write"] = user_input
-                    response = (
-                        "📝 **Proposed CRM update detected.**\n\n"
-                        f"**User request:** {user_input}\n\n"
-                        "This action may write to the CRM database.\n\n"
-                        "Please type **confirm** to save it, or **cancel** to stop."
-                    )
+                    from app.agents.graph import prepare_agent, describe_pending_action
+
+                    prepared_state = prepare_agent(user_input)
+                    validation = prepared_state.get("validation")
+                    result = prepared_state.get("result") or {}
+
+                    if validation and not validation["valid"]:
+                        errors = "\n".join(f"- {e}" for e in validation["errors"])
+                        response = f"⚠️ **Validation failed:**\n\n{errors}"
+                    elif result.get("status") == "clarification_needed":
+                        response = f"🤔 **Clarification needed.**\n\n{result.get('message', '')}"
+                    else:
+                        st.session_state["pending_write"] = prepared_state
+                        preview = describe_pending_action(prepared_state)
+                        response = (
+                            f"📝 **I'm about to:**\n\n{preview}\n\n"
+                            "Type **confirm** to save it, or **cancel** to stop."
+                        )
 
             elif msg_type in ("greeting", "smalltalk", "offtopic"):
                 response = NON_CRM_RESPONSES[msg_type]
