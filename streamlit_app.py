@@ -1988,27 +1988,26 @@ elif page == "Settings":         page_settings()
 # up and clicks the hidden Streamlit button which triggers st.rerun().
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Hidden Streamlit trigger — key is used as a stable DOM anchor
+# ── Hidden Streamlit trigger ─────────────────────────────────────────────────
+# st.components.v1.html runs JS in a real iframe (same origin → can access
+# window.parent.document).  st.markdown scripts are stripped by Streamlit.
 if st.button("🤖", key="fab_trigger", help="Open AI Assistant"):
     st.session_state.page = "AI Assistant"
     st.rerun()
 
+# ── Part 1: FAB visual — pure HTML/CSS injected via st.markdown ───────────────
+# No <script> here — Streamlit strips them from markdown.
+# The button #sn-fab is styled by the global CSS already in the <style> block.
 st.markdown("""
 <style>
-/* Hide the Streamlit trigger button — we only need its click behaviour */
+/* Shrink the hidden Streamlit trigger button to nothing */
 div[data-testid="stButton"]:has(button[title="Open AI Assistant"]) {
-    position: fixed !important;
-    bottom: 80px !important;
-    right: 80px !important;
-    width: 1px !important;
-    height: 1px !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
+    position: absolute !important;
+    width: 0 !important; height: 0 !important;
     overflow: hidden !important;
-    z-index: -1 !important;
+    opacity: 0 !important;
 }
 </style>
-
 <button id="sn-fab" title="Open AI Assistant" aria-label="Open AI Assistant">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
        stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -2017,32 +2016,30 @@ div[data-testid="stButton"]:has(button[title="Open AI Assistant"]) {
     <line x1="9"  y1="14" x2="13" y2="14"/>
   </svg>
 </button>
+""", unsafe_allow_html=True)
 
+# ── Part 2: JS bridge — must use components.v1.html so the script actually runs ─
+import streamlit.components.v1 as _components
+_components.html("""
 <script>
-(function () {
-  var fab = document.getElementById('sn-fab');
-  if (!fab) return;
+(function poll() {
+  /* This iframe is same-origin with the Streamlit parent page,
+     so window.parent.document is accessible. */
+  var parentDoc = window.parent.document;
+  var fab = parentDoc.getElementById('sn-fab');
+  if (!fab) { setTimeout(poll, 150); return; }   /* wait until DOM is ready */
 
   fab.addEventListener('click', function () {
-    /* Walk up from this iframe to the Streamlit parent document */
-    var parentDoc = window.parent ? window.parent.document : document;
-
-    /* Find the hidden trigger button by its title attribute */
+    /* Find the hidden Streamlit button and click it to fire the rerun */
     var trigger = parentDoc.querySelector('button[title="Open AI Assistant"]');
-    if (trigger) {
-      trigger.click();
-      return;
-    }
+    if (trigger) { trigger.click(); return; }
 
-    /* Fallback: find by emoji label text */
-    var btns = parentDoc.querySelectorAll('button');
-    for (var i = 0; i < btns.length; i++) {
-      if (btns[i].innerText && btns[i].innerText.trim() === '🤖') {
-        btns[i].click();
-        return;
-      }
+    /* Fallback: match by emoji text content */
+    var all = parentDoc.querySelectorAll('button');
+    for (var i = 0; i < all.length; i++) {
+      if ((all[i].innerText || '').trim() === '🤖') { all[i].click(); return; }
     }
   });
 })();
 </script>
-""", unsafe_allow_html=True)
+""", height=0)
