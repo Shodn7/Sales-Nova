@@ -94,14 +94,14 @@ section[data-testid="stSidebar"] > div > div {
     margin-bottom: 6px;
 }
 .sb-wordmark {
-    font-size: 22px;
+    font-size: 28px;
     font-weight: 800;
-    letter-spacing: -0.6px;
+    letter-spacing: -0.8px;
     background: linear-gradient(135deg, #f472b6 20%, #38bdf8 80%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
-    line-height: 1.1;
+    line-height: 1.15;
 }
 .sb-tagline {
     font-size: 10.5px;
