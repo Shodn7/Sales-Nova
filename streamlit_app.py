@@ -74,21 +74,16 @@ st.markdown("""
     padding-right: 1.5rem !important;
 }
 
-/* ── Sidebar — fixed ──────────────────────────────────── */
+/* ── Sidebar ──────────────────────────────────────────── */
 section[data-testid="stSidebar"] {
     background: #030817 !important;
     border-right: 1px solid rgba(244,114,182,.12) !important;
-    width: 248px !important;
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    height: 100vh !important;
-    z-index: 100 !important;
-    overflow-y: auto !important;
+    min-width: 248px !important;
+    max-width: 248px !important;
 }
 section[data-testid="stSidebar"] > div {
     padding-top: 0 !important;
-    height: 100% !important;
+    background: #030817 !important;
 }
 
 .sb-logo {
@@ -655,64 +650,45 @@ div[data-testid="stChatMessage"] {
     background: rgba(0,0,0,0) !important;
 }
 
-/* Sidebar nav buttons */
+/* ── All buttons default ──────────────────────────────── */
+.stButton button {
+    background: rgba(244,114,182,.08) !important;
+    border: 1px solid rgba(244,114,182,.18) !important;
+    color: #f9a8d4 !important;
+    border-radius: 8px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-weight: 500 !important;
+    transition: all .15s !important;
+}
+.stButton button:hover {
+    background: rgba(244,114,182,.18) !important;
+    border-color: rgba(244,114,182,.4) !important;
+    color: #fff !important;
+}
+
+/* ── Sidebar nav buttons ──────────────────────────────── */
 section[data-testid="stSidebar"] .stButton button {
     background: rgba(0,0,0,0) !important;
     border: none !important;
-    border-left: 3px solid rgba(0,0,0,0) !important;
+    border-left: 3px solid transparent !important;
     border-radius: 0 !important;
-    color: #64748b !important;
+    color: #94a3b8 !important;
     font-size: 13px !important;
     font-weight: 500 !important;
     text-align: left !important;
-    padding: 9px 20px !important;
+    padding: 10px 20px !important;
     width: 100% !important;
-    transition: all .15s !important;
-    font-family: 'Inter', sans-serif !important;
     box-shadow: none !important;
+    justify-content: flex-start !important;
 }
 section[data-testid="stSidebar"] .stButton button:hover {
-    background: rgba(244,114,182,.06) !important;
+    background: rgba(244,114,182,.07) !important;
+    border-left-color: rgba(244,114,182,.35) !important;
     color: #f9a8d4 !important;
-    border-left-color: rgba(244,114,182,.3) !important;
 }
-section[data-testid="stSidebar"] .stButton.nav-active button {
-    background: rgba(244,114,182,.1) !important;
-    border-left-color: #f472b6 !important;
-    color: #f1f5f9 !important;
-    font-weight: 600 !important;
-}
-section[data-testid="stSidebar"] [data-testid="stButton"] {
-    margin: 0 !important;
-    padding: 0 !important;
-}
-
-/* Non-nav sidebar buttons (Refresh) */
-section[data-testid="stSidebar"] .refresh-btn button {
-    background: rgba(244,114,182,.08) !important;
-    border: 1px solid rgba(244,114,182,.2) !important;
-    border-radius: 8px !important;
-    color: #f9a8d4 !important;
-    margin: 0 12px !important;
-    width: calc(100% - 24px) !important;
-}
-
-/* Main content buttons */
-.main .stButton button,
-section[data-testid="stMain"] .stButton button {
-    background: rgba(244,114,182,.1) !important;
-    border: 1px solid rgba(244,114,182,.2) !important;
-    color: #f9a8d4 !important;
-    border-radius: 8px !important;
-    font-family: 'Inter', sans-serif !important;
-    font-weight: 500 !important;
-    transition: all .15s !important;
-}
-.main .stButton button:hover,
-section[data-testid="stMain"] .stButton button:hover {
-    background: rgba(244,114,182,.2) !important;
-    border-color: rgba(244,114,182,.4) !important;
-    color: #fff !important;
+section[data-testid="stSidebar"] .stButton button:focus {
+    box-shadow: none !important;
+    outline: none !important;
 }
 .stTabs [data-baseweb="tab-list"] {
     background: transparent !important;
@@ -752,8 +728,6 @@ div[data-testid="metric-container"] [data-testid="stMetricValue"] {
     font-size: 24px !important;
     font-weight: 800 !important;
 }
-/* Sidebar radio hidden */
-div[data-testid="stSidebar"] .stRadio { display: none; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -852,14 +826,12 @@ with st.sidebar:
 
     for label, icon in NAV_ITEMS:
         is_active = st.session_state.page == label
-        # Inject per-button active style via a wrapping div with a unique key
         if is_active:
+            # Highlight active item with pink left border via scoped CSS
             st.markdown(
-                f'<style>'
-                f'div[data-testid="stSidebar"] [data-testid="stButton"]:has(button[kind="secondary"][id="nav_{label}"]) button,'
-                f'section[data-testid="stSidebar"] div:has(> button#nav_{label}) button'
-                f'{{ background: rgba(244,114,182,.1) !important; border-left: 3px solid #f472b6 !important;'
-                f'color: #f1f5f9 !important; font-weight: 600 !important; }}</style>',
+                f'<style>section[data-testid="stSidebar"] div[data-testid="stButton"]:nth-of-type({NAV_ITEMS.index((label, icon)) + 1}) button'
+                f'{{background:rgba(244,114,182,.12) !important;border-left:3px solid #f472b6 !important;'
+                f'color:#f1f5f9 !important;font-weight:600 !important;}}</style>',
                 unsafe_allow_html=True,
             )
         if st.button(f"{icon}  {label}", key=f"nav_{label}", use_container_width=True):
