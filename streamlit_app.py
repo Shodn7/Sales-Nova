@@ -83,7 +83,7 @@ section[data-testid="stSidebar"] > div { padding-top: 0 !important; }
 }
 .sb-brand .tagline {
     font-size: 10px;
-    color: #2e4455;
+    color: #4a6580;
     text-transform: uppercase;
     letter-spacing: 0.15em;
     margin-top: 3px;
@@ -93,7 +93,7 @@ section[data-testid="stSidebar"] > div { padding-top: 0 !important; }
 .sb-section-label {
     font-size: 9.5px !important;
     font-weight: 800 !important;
-    color: #2e4455 !important;
+    color: #4a6580 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.14em !important;
     padding: 0 6px !important;
@@ -110,7 +110,7 @@ section[data-testid="stSidebar"] > div { padding-top: 0 !important; }
 .stRadio > div > label {
     border-radius: 9px !important;
     padding: 10px 12px !important;
-    color: #2e4455 !important;
+    color: #64748B !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
     width: 100% !important;
@@ -121,7 +121,7 @@ section[data-testid="stSidebar"] > div { padding-top: 0 !important; }
 }
 .stRadio > div > label:hover {
     background: rgba(244,114,182,0.07) !important;
-    color: #94A3B8 !important;
+    color: #f9a8d4 !important;
 }
 .stRadio > div [data-testid="stMarkdownContainer"] p {
     font-size: 13.5px !important;
@@ -149,7 +149,7 @@ section[data-testid="stSidebar"] > div { padding-top: 0 !important; }
 }
 .agent-pill .agent-info .lbl {
     font-size: 9.5px;
-    color: #2e4455;
+    color: #4a6580;
     text-transform: uppercase;
     letter-spacing: 0.1em;
 }
