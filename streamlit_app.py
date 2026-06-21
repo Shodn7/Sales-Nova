@@ -425,23 +425,49 @@ div[data-testid="metric-container"] [data-testid="stMetricDelta"] svg {
 }
 
 /* ── Chat input ─────────────────────────────────────────── */
-div[data-testid="stChatInput"] > div {
+div[data-testid="stChatInput"],
+div[data-testid="stChatInput"] > div,
+div[data-testid="stChatInput"] > div > div,
+.stChatInput, .stChatInput > div {
     background: rgba(8, 18, 38, 0.95) !important;
     border: 1.5px solid rgba(0,180,216,0.3) !important;
     border-radius: 14px !important;
     transition: all 0.2s ease !important;
 }
-div[data-testid="stChatInput"] > div:focus-within {
+div[data-testid="stChatInput"] > div:focus-within,
+div[data-testid="stChatInput"]:focus-within {
     border-color: #00B4D8 !important;
     box-shadow: 0 0 0 3px rgba(0,180,216,0.1), 0 0 28px rgba(0,180,216,0.08) !important;
 }
-div[data-testid="stChatInput"] textarea {
+div[data-testid="stChatInput"] textarea,
+div[data-testid="stChatInput"] input,
+.stChatInput textarea {
+    background: transparent !important;
     color: #E2E8F0 !important;
     font-size: 13.5px !important;
     font-family: 'Inter', sans-serif !important;
 }
-div[data-testid="stChatInput"] textarea::placeholder {
-    color: #1E3A4C !important;
+div[data-testid="stChatInput"] textarea::placeholder,
+.stChatInput textarea::placeholder {
+    color: #3A5568 !important;
+}
+
+/* ── Chat message containers ─────────────────────────────── */
+[data-testid="stChatMessage"],
+[data-testid="stChatMessageContent"],
+.stChatMessage {
+    background: transparent !important;
+}
+
+/* ── General white-box killer ────────────────────────────── */
+.stApp div[class*="Chat"],
+.stApp section[class*="Chat"] {
+    background: transparent !important;
+}
+
+/* Force all st.container backgrounds dark */
+[data-testid="stVerticalBlock"] > div > div[data-testid="stVerticalBlock"] {
+    background: transparent !important;
 }
 
 /* ── Typing animation ───────────────────────────────────── */
