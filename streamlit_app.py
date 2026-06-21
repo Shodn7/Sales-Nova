@@ -748,6 +748,7 @@ WRITE_KEYWORDS = [
     "add", "create", "new lead", "insert", "update", "move", "change stage",
     "log a call", "log call", "call with lead", "email lead", "log activity", "add note", "note for lead"]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
+CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead"]
 CANCEL_KEYWORDS  = ["cancel", "no", "stop", "nevermind", "never mind", "abort"]
 DIRECT_DB_TRIGGERS = [
     "last deal", "lowest deal", "highest deal", "show deal", "show me deal",
