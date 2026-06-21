@@ -701,6 +701,15 @@ if "messages"     not in st.session_state: st.session_state.messages     = []
 if "active_agent" not in st.session_state: st.session_state.active_agent = "Manager Agent"
 if "show_chat"    not in st.session_state: st.session_state.show_chat    = False
 
+# ── FAB navigation signal ─────────────────────────────────────────────────────
+# The floating button sets ?fab_nav=ai in the URL (via JS in components.v1.html).
+# Streamlit re-runs on URL change, we catch it here and navigate identically
+# to how the sidebar radio does it.
+if st.query_params.get("fab_nav") == "ai":
+    st.query_params.clear()
+    st.session_state.page = "AI Assistant"
+    st.rerun()
+
 # ─────────────────────────────────────────────────────────────────────────────
 # SIDEBAR
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1988,26 +1997,8 @@ elif page == "Settings":         page_settings()
 # up and clicks the hidden Streamlit button which triggers st.rerun().
 # ─────────────────────────────────────────────────────────────────────────────
 
-# ── Hidden Streamlit trigger ─────────────────────────────────────────────────
-# st.components.v1.html runs JS in a real iframe (same origin → can access
-# window.parent.document).  st.markdown scripts are stripped by Streamlit.
-if st.button("🤖", key="fab_trigger", help="Open AI Assistant"):
-    st.session_state.page = "AI Assistant"
-    st.rerun()
-
-# ── Part 1: FAB visual — pure HTML/CSS injected via st.markdown ───────────────
-# No <script> here — Streamlit strips them from markdown.
-# The button #sn-fab is styled by the global CSS already in the <style> block.
+# ── FAB visual (HTML/CSS only — st.markdown strips scripts) ──────────────────
 st.markdown("""
-<style>
-/* Shrink the hidden Streamlit trigger button to nothing */
-div[data-testid="stButton"]:has(button[title="Open AI Assistant"]) {
-    position: absolute !important;
-    width: 0 !important; height: 0 !important;
-    overflow: hidden !important;
-    opacity: 0 !important;
-}
-</style>
 <button id="sn-fab" title="Open AI Assistant" aria-label="Open AI Assistant">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
        stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -2018,27 +2009,28 @@ div[data-testid="stButton"]:has(button[title="Open AI Assistant"]) {
 </button>
 """, unsafe_allow_html=True)
 
-# ── Part 2: JS bridge — must use components.v1.html so the script actually runs ─
+# ── FAB JS bridge (components.v1.html actually executes scripts) ──────────────
+# Strategy: clicking the FAB appends ?fab_nav=ai to the parent URL.
+# Streamlit detects the query-param change, re-runs, and the block at the top
+# of SESSION STATE catches it → sets page = "AI Assistant" → st.rerun().
+# This mirrors the exact same path as clicking "AI Assistant" in the sidebar.
 import streamlit.components.v1 as _components
 _components.html("""
 <script>
 (function poll() {
-  /* This iframe is same-origin with the Streamlit parent page,
-     so window.parent.document is accessible. */
   var parentDoc = window.parent.document;
   var fab = parentDoc.getElementById('sn-fab');
-  if (!fab) { setTimeout(poll, 150); return; }   /* wait until DOM is ready */
+  if (!fab) { setTimeout(poll, 150); return; }  /* wait for DOM */
+
+  /* Guard: attach listener only once */
+  if (fab.dataset.fabBound) return;
+  fab.dataset.fabBound = '1';
 
   fab.addEventListener('click', function () {
-    /* Find the hidden Streamlit button and click it to fire the rerun */
-    var trigger = parentDoc.querySelector('button[title="Open AI Assistant"]');
-    if (trigger) { trigger.click(); return; }
-
-    /* Fallback: match by emoji text content */
-    var all = parentDoc.querySelectorAll('button');
-    for (var i = 0; i < all.length; i++) {
-      if ((all[i].innerText || '').trim() === '🤖') { all[i].click(); return; }
-    }
+    var loc = window.parent.location;
+    /* Set ?fab_nav=ai — Streamlit treats any URL param change as a rerun trigger */
+    var url = loc.pathname + '?fab_nav=ai';
+    loc.href = url;
   });
 })();
 </script>
