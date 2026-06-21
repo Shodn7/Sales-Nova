@@ -361,49 +361,64 @@ section[data-testid="stSidebar"] .stButton button:hover {
     font-weight: 500;
 }
 
-/* ── Kanban ───────────────────────────────────────────── */
-.kb-col {
-    background: var(--surf);
+/* ── Sales Pipeline Kanban ────────────────────────────── */
+.kb-board {
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr) !important;
+    gap: 14px !important;
+    margin-top: 8px !important;
+    width: 100% !important;
+}
+.kb-col2 {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    min-width: 0 !important;
+}
+.kb-stage-hdr {
+    background: var(--surf2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 16px 14px 14px;
+}
+.kb-stage-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+.kb-stage-val {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--pink);
+    line-height: 1.1;
+}
+.kb-stage-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 4px;
+}
+.kb-card2 {
+    background: var(--surf2);
     border: 1px solid var(--border);
     border-radius: var(--r);
     padding: 14px;
-    min-height: 320px;
+    transition: border-color .15s, transform .15s;
 }
-.kb-col-hdr {
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: .1em;
-    margin-bottom: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.kb-card2:hover {
+    border-color: rgba(244,114,182,.3);
+    transform: translateY(-1px);
 }
-.kb-count {
-    background: var(--pink-d);
-    color: var(--pink);
-    border-radius: 10px;
-    padding: 1px 8px;
-    font-size: 10px;
-    font-weight: 700;
-}
-.deal-card {
-    background: var(--surf2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    padding: 11px 12px;
-    margin-bottom: 8px;
-    transition: border-color .15s;
-}
-.deal-card:hover { border-color: rgba(244,114,182,.25); }
-.deal-company { font-size: 12.5px; font-weight: 600; color: #e2e8f0; margin-bottom: 3px; }
-.deal-value   { font-size: 12px; font-weight: 700; color: var(--pink); margin-bottom: 5px; }
-.deal-date    { font-size: 10.5px; color: var(--dim); }
-.prob-bar     { height: 3px; border-radius: 2px; background: rgba(255,255,255,.06); overflow: hidden; margin-top: 7px; }
-.prob-fill-g  { height: 100%; background: #22c55e; border-radius: 2px; }
-.prob-fill-o  { height: 100%; background: #fb923c; border-radius: 2px; }
-.prob-fill-r  { height: 100%; background: var(--pink); border-radius: 2px; }
+.kb-card-company { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.kb-card-value   { font-size: 16px; font-weight: 800; color: var(--pink); margin-bottom: 4px; }
+.kb-card-meta    { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+.kb-prob-bar     { height: 4px; background: rgba(255,255,255,.07); border-radius: 4px; overflow: hidden; margin-bottom: 5px; }
+.kb-prob-fill    { height: 100%; border-radius: 4px; }
+.kb-prob-label   { font-size: 10.5px; color: var(--muted); }
+.kb-closed-badge { font-size: 11px; color: #34d399; font-weight: 600; }
+.kb-empty        { font-size: 11.5px; color: var(--dim); text-align: center; padding: 20px 0; }
 
 /* ── Tables ───────────────────────────────────────────── */
 .sn-table { width: 100%; border-collapse: collapse; }
@@ -1822,102 +1837,7 @@ def page_pipeline():
 
     html += '</div>'  # kb-board
 
-    st.markdown(f"""
-<style>
-.kb-board {{
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 16px;
-    margin-top: 8px;
-}}
-.kb-col2 {{
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}}
-.kb-stage-hdr {{
-    background: var(--surf2);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    padding: 16px 14px 14px;
-    margin-bottom: 2px;
-}}
-.kb-stage-label {{
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    color: var(--muted);
-    margin-bottom: 6px;
-}}
-.kb-stage-val {{
-    font-size: 22px;
-    font-weight: 800;
-    color: var(--pink);
-    line-height: 1.1;
-}}
-.kb-stage-sub {{
-    font-size: 11.5px;
-    color: var(--muted);
-    margin-top: 4px;
-}}
-.kb-card2 {{
-    background: var(--surf2);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    padding: 14px;
-    transition: border-color .15s, transform .15s;
-}}
-.kb-card2:hover {{
-    border-color: rgba(244,114,182,.3);
-    transform: translateY(-1px);
-}}
-.kb-card-company {{
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--text);
-    margin-bottom: 2px;
-}}
-.kb-card-value {{
-    font-size: 17px;
-    font-weight: 800;
-    color: var(--pink);
-    margin-bottom: 4px;
-}}
-.kb-card-meta {{
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 8px;
-}}
-.kb-prob-bar {{
-    height: 4px;
-    background: rgba(255,255,255,.07);
-    border-radius: 4px;
-    overflow: hidden;
-    margin-bottom: 5px;
-}}
-.kb-prob-fill {{
-    height: 100%;
-    border-radius: 4px;
-    transition: width .3s;
-}}
-.kb-prob-label {{
-    font-size: 10.5px;
-    color: var(--muted);
-}}
-.kb-closed-badge {{
-    font-size: 11px;
-    color: #34d399;
-    font-weight: 600;
-}}
-.kb-empty {{
-    font-size: 11.5px;
-    color: var(--dim);
-    text-align: center;
-    padding: 20px 0;
-}}
-</style>
-{html}
-""", unsafe_allow_html=True)
+    st.markdown(html, unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: LEADS & CONTACTS
