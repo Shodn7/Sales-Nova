@@ -121,21 +121,26 @@ section[data-testid="stSidebar"] > div > div {
     color: var(--dim);
 }
 
-/* Nav radio → styled as nav list */
+/* Nav radio → full-width nav list (Linear / HubSpot style) */
 section[data-testid="stSidebar"] .stRadio { margin: 0 !important; }
 section[data-testid="stSidebar"] .stRadio > label { display: none !important; }
 section[data-testid="stSidebar"] .stRadio > div {
     display: flex !important;
     flex-direction: column !important;
-    gap: 1px !important;
-    padding: 0 10px !important;
+    gap: 2px !important;
+    padding: 4px 8px !important;  /* small outer gutter only */
+    width: 100% !important;
+    box-sizing: border-box !important;
 }
 section[data-testid="stSidebar"] .stRadio > div > label {
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
-    padding: 9px 12px !important;
-    border-radius: var(--r-sm) !important;
+    /* full width row — pill effect comes from border-radius on the row itself */
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 9px 14px !important;
+    border-radius: 7px !important;
     cursor: pointer !important;
     color: var(--muted) !important;
     font-size: 13.5px !important;
@@ -143,7 +148,11 @@ section[data-testid="stSidebar"] .stRadio > div > label {
     transition: background .15s var(--ease), color .15s var(--ease) !important;
     border: none !important;
     position: relative !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
 }
+/* hide the radio circle widget */
 section[data-testid="stSidebar"] .stRadio > div > label > div:first-child {
     display: none !important;
 }
@@ -151,17 +160,19 @@ section[data-testid="stSidebar"] .stRadio > div > label:hover {
     background: rgba(244,114,182,.08) !important;
     color: #f0f4ff !important;
 }
+/* active row — full-width highlight */
 section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"],
 section[data-testid="stSidebar"] .stRadio > div > label[aria-checked="true"] {
-    background: rgba(244,114,182,.13) !important;
-    color: #f0f4ff !important;
+    background: rgba(244,114,182,.14) !important;
+    color: #f8faff !important;
     font-weight: 600 !important;
 }
+/* left accent bar on active row */
 section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"]::before,
 section[data-testid="stSidebar"] .stRadio > div > label[aria-checked="true"]::before {
     content: '';
     position: absolute;
-    left: 0; top: 20%; bottom: 20%;
+    left: 0; top: 18%; bottom: 18%;
     width: 3px;
     border-radius: 0 3px 3px 0;
     background: var(--pink);
@@ -619,20 +630,6 @@ section[data-testid="stMain"] .stButton button:hover {
     color: #fff !important;
 }
 
-/* FAB st.button overrides */
-div[data-testid="stButton"]:has(#sn-fab-trigger) button {
-    position: fixed !important;
-    bottom: 28px !important; right: 28px !important;
-    width: 58px !important; height: 58px !important;
-    border-radius: 50% !important;
-    background: var(--pink-g) !important;
-    border: none !important;
-    color: transparent !important;
-    font-size: 0 !important;
-    padding: 0 !important;
-    box-shadow: 0 6px 20px rgba(244,114,182,.45) !important;
-    z-index: 9999 !important;
-}
 
 /* Plotly chart background */
 .stPlotlyChart { border-radius: var(--r); overflow: hidden; }
@@ -1987,47 +1984,65 @@ elif page == "Settings":         page_settings()
 
 # ─────────────────────────────────────────────────────────────────────────────
 # FAB — floating AI assistant button
-# The real Streamlit button is hidden; the HTML FAB navigates to AI page
+# Clicking sets a query-param flag; a JS listener on the parent window picks it
+# up and clicks the hidden Streamlit button which triggers st.rerun().
 # ─────────────────────────────────────────────────────────────────────────────
-# Hidden trigger button
-if st.button("open_ai", key="fab_trigger", help="Open AI Assistant"):
+
+# Hidden Streamlit trigger — key is used as a stable DOM anchor
+if st.button("🤖", key="fab_trigger", help="Open AI Assistant"):
     st.session_state.page = "AI Assistant"
     st.rerun()
 
-# Visual FAB — clicking it programmatically clicks the hidden button above
 st.markdown("""
 <style>
-/* Completely hide the trigger button from view */
-div[data-testid="stButton"]:has(button[data-testid="baseButton-secondary"]:nth-of-type(1)) { display:none !important; }
-button[kind="secondary"][aria-label="Open AI Assistant"] { display:none !important; }
+/* Hide the Streamlit trigger button — we only need its click behaviour */
+div[data-testid="stButton"]:has(button[title="Open AI Assistant"]) {
+    position: fixed !important;
+    bottom: 80px !important;
+    right: 80px !important;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    overflow: hidden !important;
+    z-index: -1 !important;
+}
 </style>
 
-<button id="sn-fab" title="Open AI Assistant" onclick="
-  (function(){
-    var btns = window.parent.document.querySelectorAll('button');
-    for(var i=0;i<btns.length;i++){
-      if(btns[i].getAttribute('data-testid')==='baseButton-secondary' && btns[i].title==='Open AI Assistant'){
-        btns[i].click(); return;
-      }
-    }
-    var all = window.parent.document.querySelectorAll('button');
-    for(var j=0;j<all.length;j++){
-      if(all[j].innerHTML.includes('open_ai')||all[j].title==='Open AI Assistant'){ all[j].click(); return; }
-    }
-  })();
-">
-  <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z" fill="white"/></svg>
-  <svg viewBox="0 0 24 24" style="position:absolute">
-    <circle cx="12" cy="12" r="10" stroke="white" stroke-width="1.5" fill="none" opacity=".3"/>
-    <path d="M8 12h8M12 8l4 4-4 4" stroke="white" stroke-width="2" fill="none"/>
+<button id="sn-fab" title="Open AI Assistant" aria-label="Open AI Assistant">
+  <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
+       stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    <line x1="9"  y1="10" x2="15" y2="10"/>
+    <line x1="9"  y1="14" x2="13" y2="14"/>
   </svg>
 </button>
 
 <script>
-// Replace inner SVG with a clean chat icon
-(function(){
+(function () {
   var fab = document.getElementById('sn-fab');
-  if(fab){ fab.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z" fill="white"/></svg>'; }
+  if (!fab) return;
+
+  fab.addEventListener('click', function () {
+    /* Walk up from this iframe to the Streamlit parent document */
+    var parentDoc = window.parent ? window.parent.document : document;
+
+    /* Find the hidden trigger button by its title attribute */
+    var trigger = parentDoc.querySelector('button[title="Open AI Assistant"]');
+    if (trigger) {
+      trigger.click();
+      return;
+    }
+
+    /* Fallback: find by emoji label text */
+    var btns = parentDoc.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].innerText && btns[i].innerText.trim() === '🤖') {
+        btns[i].click();
+        return;
+      }
+    }
+  });
 })();
 </script>
 """, unsafe_allow_html=True)
