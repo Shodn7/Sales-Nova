@@ -563,6 +563,124 @@ hr {
     margin-bottom: 4px;
     animation: fade-in 0.3s ease;
 }
+
+/* ── Split-screen right panel ───────────────────────────── */
+.right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.rp-card {
+    background: rgba(7,14,32,0.85);
+    border: 1px solid rgba(0,180,216,0.13);
+    border-radius: 16px;
+    padding: 16px 18px;
+    animation: fade-in 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+.rp-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 1.5px;
+    background: linear-gradient(90deg, transparent, #00B4D8 40%, #7B2FBE 70%, transparent);
+    opacity: 0.6;
+}
+.rp-card-title {
+    font-size: 10px;
+    font-weight: 800;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.rp-card-title span { color: #00B4D8; }
+.kpi-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.kpi-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 12px;
+    background: rgba(0,180,216,0.04);
+    border: 1px solid rgba(0,180,216,0.08);
+    border-radius: 10px;
+    transition: all 0.15s;
+}
+.kpi-item:hover {
+    background: rgba(0,180,216,0.09);
+    border-color: rgba(0,180,216,0.2);
+}
+.kpi-label {
+    font-size: 11.5px;
+    color: #475569;
+    font-weight: 500;
+}
+.kpi-value {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #E2E8F0;
+    letter-spacing: -0.3px;
+}
+.kpi-delta {
+    font-size: 10px;
+    color: #10B981;
+    font-weight: 600;
+}
+.stage-bar-row {
+    margin-bottom: 7px;
+}
+.stage-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: #475569;
+    margin-bottom: 4px;
+}
+.stage-bar-track {
+    height: 5px;
+    background: rgba(0,180,216,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.stage-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #0077B6, #00B4D8);
+    transition: width 0.5s ease;
+}
+.activity-item {
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(0,180,216,0.06);
+}
+.activity-item:last-child { border-bottom: none; }
+.activity-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #00B4D8;
+    margin-top: 5px;
+    flex-shrink: 0;
+    box-shadow: 0 0 6px rgba(0,180,216,0.5);
+}
+.activity-text {
+    font-size: 11.5px;
+    color: #64748B;
+    line-height: 1.5;
+}
+.activity-time {
+    font-size: 10px;
+    color: #1E3A4C;
+    margin-top: 2px;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -1074,185 +1192,264 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# CONTEXT PANEL  (switches by nav)
+# SPLIT-SCREEN LAYOUT — Left: AI Chat Hub  |  Right: Context Panel
 # ═══════════════════════════════════════════════════════════════════════════════
-if menu_selection == "📊  Dashboard":
-    st.markdown("""
-    <div class="sec-header">
-        <span style="font-size:19px">📊</span>
-        <h3>Key Performance Indicators</h3>
-        <span class="sec-tag">Live</span>
-    </div>
-    """, unsafe_allow_html=True)
+col_left, col_right = st.columns([3, 1.4], gap="medium")
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Total Revenue",     f"${total_revenue:,.0f}",    "+12.4% MoM")
-    c2.metric("Deals Closed",      f"{closed_deals:,}",         "+4 this week")
-    c3.metric("Leads in Pipeline", f"{total_leads:,}",          "Active")
-    c4.metric("Conversion Rate",   f"{conversion_rate:.1f}%",   "+2.1%")
+# ── RIGHT PANEL — context switches by nav ──────────────────────────────────────
+with col_right:
+    st.markdown('<div class="right-panel">', unsafe_allow_html=True)
 
-    st.write("")
-    c5, c6, c7, c8 = st.columns(4)
-    c5.metric("Active Reps",    f"{active_reps}",               "Fully Ramped")
-    c6.metric("MRR",            f"${mrr:,.0f}",                 "Monthly")
-    c7.metric("Avg. Deal Size", f"${avg_deal_size:,.0f}")
-    c8.metric("Quota Attainment", f"{quota_attainment}%",       "Target: 90%")
-
-    st.write("")
-    with st.expander("📈 Pipeline Breakdown by Stage"):
-        stage_df = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC")
-        if not stage_df.empty:
-            st.bar_chart(stage_df.set_index("stage")["count"], color="#00B4D8")
-
-elif menu_selection == "📈  Sales Pipeline":
-    st.markdown("""
-    <div class="sec-header">
-        <span style="font-size:19px">📈</span>
-        <h3>Sales Pipeline</h3>
-        <span class="sec-tag">Deal Tracker</span>
-    </div>
-    """, unsafe_allow_html=True)
-
-    deals_df = read_query("""
-        SELECT d.id, c.name AS company, d.value, d.stage, d.expected_close_date
-        FROM deals d
-        JOIN leads l ON d.lead_id = l.id
-        JOIN companies c ON l.company_id = c.id
-        ORDER BY d.value DESC
-        LIMIT 100
-    """)
-    if not deals_df.empty:
-        st.dataframe(deals_df, use_container_width=True, hide_index=True)
-    else:
-        st.info("No deals found.")
-
-elif menu_selection == "👤  Leads & Contacts":
-    st.markdown("""
-    <div class="sec-header">
-        <span style="font-size:19px">👤</span>
-        <h3>Leads & Contacts</h3>
-        <span class="sec-tag">CRM Records</span>
-    </div>
-    """, unsafe_allow_html=True)
-
-    leads_df = read_query("""
-        SELECT l.id, con.name AS contact, comp.name AS company, l.status, l.owner, l.source
-        FROM leads l
-        JOIN contacts con ON l.contact_id = con.id
-        JOIN companies comp ON l.company_id = comp.id
-        LIMIT 100
-    """)
-    if not leads_df.empty:
-        st.dataframe(leads_df, use_container_width=True, hide_index=True)
-    else:
-        st.info("No leads found.")
-
-elif menu_selection == "📉  Analytics & Reports":
-    st.markdown("""
-    <div class="sec-header">
-        <span style="font-size:19px">📉</span>
-        <h3>Analytics & Reports</h3>
-        <span class="sec-tag">Insights</span>
-    </div>
-    """, unsafe_allow_html=True)
-
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown("**Deals by Stage (Count)**")
-        sg = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage")
-        if not sg.empty:
-            st.bar_chart(sg.set_index("stage")["count"], color="#00B4D8")
-    with col_b:
-        st.markdown("**Revenue by Stage**")
-        if not sg.empty:
-            rev = read_query("SELECT stage, SUM(value) AS total FROM deals GROUP BY stage")
-            if not rev.empty:
-                st.bar_chart(rev.set_index("stage")["total"], color="#7B2FBE")
-
-else:
-    page_name = menu_selection.split("  ", 1)[-1]
-    st.markdown(f"""
-    <div class="sec-header">
-        <span style="font-size:19px">{menu_selection.split()[0]}</span>
-        <h3>{page_name}</h3>
-        <span class="sec-tag">Coming Soon</span>
-    </div>
-    <div class="ctx-panel" style="text-align:center; padding:28px 0;">
-        <div style="font-size:32px; margin-bottom:10px;">🚧</div>
-        <div style="color:#334155; font-size:13px;">This section is under construction.<br>Use the AI Assistant below to explore this area.</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# AI CHAT HUB  — Main Hero Section
-# ═══════════════════════════════════════════════════════════════════════════════
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-current_agent_display = st.session_state.get("active_agent", "Manager Agent")
-
-# ── Top bar ────────────────────────────────────────────────────────────────────
-st.markdown(f"""
-<div class="chat-hero-wrap">
-    <div class="chat-top-bar">
-        <div class="ct-title">
-            <div class="gd"></div>
-            💬 &nbsp;SalesNova AI Hub
-        </div>
-        <div style="display:flex; align-items:center; gap:9px;">
-            <span style="font-size:11px; color:#334155; text-transform:uppercase; letter-spacing:.08em;">Agent</span>
-            <span class="chat-agent-badge">{current_agent_display}</span>
-        </div>
-    </div>
-    <div class="chat-body">
-""", unsafe_allow_html=True)
-
-# ── Quick actions ──────────────────────────────────────────────────────────────
-QUICK_ACTIONS = [
-    ("📊", "Pipeline summary"),
-    ("🏆", "Show highest deal"),
-    ("📋", "Show last deal"),
-    ("✉️", "Draft follow-up email"),
-    ("🎯", "Qualify a lead"),
-    ("📈", "Revenue report"),
-]
-qa_cols = st.columns(len(QUICK_ACTIONS))
-for i, (icon, label) in enumerate(QUICK_ACTIONS):
-    if qa_cols[i].button(f"{icon} {label}", key=f"qa_{i}", use_container_width=True):
-        st.session_state["_pending_input"] = label
-
-st.markdown("<hr>", unsafe_allow_html=True)
-
-# ── Message history ────────────────────────────────────────────────────────────
-chat_container = st.container(height=390)
-with chat_container:
-    if not st.session_state.messages:
-        st.markdown("""
-        <div class="empty-chat">
-            <div class="icon">⚡</div>
-            <div class="title">SalesNova AI is ready</div>
-            <div class="hint">Ask about leads, deals, pipeline analytics, or tap a quick action above.</div>
+    if menu_selection == "📊  Dashboard":
+        # KPI snapshot card
+        st.markdown(f"""
+        <div class="rp-card">
+            <div class="rp-card-title"><span>📊</span> Key Metrics</div>
+            <div class="kpi-row">
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">Total Revenue</div>
+                        <div class="kpi-delta">+12.4% MoM</div>
+                    </div>
+                    <div class="kpi-value">${total_revenue/1_000_000:.1f}M</div>
+                </div>
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">Deals Closed</div>
+                        <div class="kpi-delta">+4 this week</div>
+                    </div>
+                    <div class="kpi-value">{closed_deals:,}</div>
+                </div>
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">Pipeline Leads</div>
+                        <div class="kpi-delta">Active</div>
+                    </div>
+                    <div class="kpi-value">{total_leads:,}</div>
+                </div>
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">Conversion Rate</div>
+                        <div class="kpi-delta">+2.1%</div>
+                    </div>
+                    <div class="kpi-value">{conversion_rate:.1f}%</div>
+                </div>
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">MRR</div>
+                        <div class="kpi-delta">Monthly</div>
+                    </div>
+                    <div class="kpi-value">${mrr/1_000:.0f}K</div>
+                </div>
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">Quota Attainment</div>
+                        <div class="kpi-delta">Target: 90%</div>
+                    </div>
+                    <div class="kpi-value">{quota_attainment}%</div>
+                </div>
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">Avg. Deal Size</div>
+                        <div class="kpi-delta">Active deals</div>
+                    </div>
+                    <div class="kpi-value">${avg_deal_size:,.0f}</div>
+                </div>
+                <div class="kpi-item">
+                    <div>
+                        <div class="kpi-label">Active Reps</div>
+                        <div class="kpi-delta">Fully Ramped</div>
+                    </div>
+                    <div class="kpi-value">{active_reps}</div>
+                </div>
+            </div>
         </div>
         """, unsafe_allow_html=True)
-    else:
-        for i, msg in enumerate(st.session_state.messages):
-            with st.chat_message(msg["role"]):
-                st.markdown(msg["content"])
-                ts = msg.get("timestamp", "")
-                if msg["role"] == "assistant":
-                    srcs = msg.get("sources", [])
-                    render_sources(srcs)
-                    st.markdown(f"""
-                    <div class="msg-meta-row">
-                        <span class="msg-time">🕒 {ts}</span>
-                    </div>
-                    """, unsafe_allow_html=True)
-                    render_copy_button(msg["content"], f"h_{i}")
-                else:
-                    st.markdown(f'<div style="text-align:right;"><span class="msg-time">🕒 {ts}</span></div>', unsafe_allow_html=True)
 
-# ── Chat input ─────────────────────────────────────────────────────────────────
-user_input = st.chat_input("Ask SalesNova about leads, deals, pipeline, or get sales insights…")
+        # Pipeline breakdown
+        stage_df = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC LIMIT 5")
+        if not stage_df.empty:
+            total_c = stage_df["count"].sum()
+            bars_html = ""
+            for _, row in stage_df.iterrows():
+                pct = int(row["count"] / total_c * 100) if total_c > 0 else 0
+                bars_html += f"""
+                <div class="stage-bar-row">
+                    <div class="stage-bar-label">
+                        <span>{row['stage']}</span>
+                        <span>{row['count']:,} ({pct}%)</span>
+                    </div>
+                    <div class="stage-bar-track">
+                        <div class="stage-bar-fill" style="width:{pct}%"></div>
+                    </div>
+                </div>"""
+            st.markdown(f"""
+            <div class="rp-card">
+                <div class="rp-card-title"><span>📈</span> Pipeline by Stage</div>
+                {bars_html}
+            </div>
+            """, unsafe_allow_html=True)
+
+    elif menu_selection == "📈  Sales Pipeline":
+        deals_df = read_query("""
+            SELECT d.id, c.name AS company, d.value, d.stage, d.expected_close_date
+            FROM deals d
+            JOIN leads l ON d.lead_id = l.id
+            JOIN companies c ON l.company_id = c.id
+            ORDER BY d.value DESC
+            LIMIT 8
+        """)
+        if not deals_df.empty:
+            rows_html = ""
+            for _, row in deals_df.iterrows():
+                rows_html += f"""
+                <div class="kpi-item" style="flex-direction:column; align-items:flex-start; gap:3px;">
+                    <div class="kpi-label">{row['company']}</div>
+                    <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+                        <span class="kpi-value" style="font-size:12px;">${float(row['value']):,.0f}</span>
+                        <span class="sec-tag" style="font-size:9px;">{row['stage']}</span>
+                    </div>
+                </div>"""
+            st.markdown(f"""
+            <div class="rp-card">
+                <div class="rp-card-title"><span>📈</span> Top Deals</div>
+                <div class="kpi-row">{rows_html}</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+    elif menu_selection == "👤  Leads & Contacts":
+        leads_df = read_query("""
+            SELECT con.name AS contact, comp.name AS company, l.status
+            FROM leads l
+            JOIN contacts con ON l.contact_id = con.id
+            JOIN companies comp ON l.company_id = comp.id
+            LIMIT 8
+        """)
+        if not leads_df.empty:
+            rows_html = ""
+            for _, row in leads_df.iterrows():
+                rows_html += f"""
+                <div class="activity-item">
+                    <div class="activity-dot"></div>
+                    <div>
+                        <div class="activity-text">{row['contact']}</div>
+                        <div class="activity-time">{row['company']} · {row['status']}</div>
+                    </div>
+                </div>"""
+            st.markdown(f"""
+            <div class="rp-card">
+                <div class="rp-card-title"><span>👤</span> Recent Leads</div>
+                {rows_html}
+            </div>
+            """, unsafe_allow_html=True)
+
+    elif menu_selection == "📉  Analytics & Reports":
+        st.markdown(f"""
+        <div class="rp-card">
+            <div class="rp-card-title"><span>📉</span> Analytics Snapshot</div>
+            <div class="kpi-row">
+                <div class="kpi-item">
+                    <div class="kpi-label">Total Deals</div>
+                    <div class="kpi-value">{total_deals:,}</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Pipeline Value</div>
+                    <div class="kpi-value">${pipeline_val/1_000_000:.1f}M</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Win Rate</div>
+                    <div class="kpi-value">{conversion_rate:.1f}%</div>
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+        sg = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC LIMIT 5")
+        if not sg.empty:
+            st.bar_chart(sg.set_index("stage")["count"], color="#00B4D8")
+
+    else:
+        page_name = menu_selection.split("  ", 1)[-1]
+        st.markdown(f"""
+        <div class="rp-card" style="text-align:center; padding:28px 18px;">
+            <div style="font-size:28px; margin-bottom:10px;">🚧</div>
+            <div class="rp-card-title" style="justify-content:center;">{page_name}</div>
+            <div style="color:#1E293B; font-size:12px; line-height:1.6;">Under construction.<br>Use the AI assistant to explore.</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown('</div>', unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# LEFT PANEL — AI CHAT HUB
+# ═══════════════════════════════════════════════════════════════════════════════
+with col_left:
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+
+    current_agent_display = st.session_state.get("active_agent", "Manager Agent")
+
+    # ── Top bar ────────────────────────────────────────────────────────────────
+    st.markdown(f"""
+    <div class="chat-hero-wrap">
+        <div class="chat-top-bar">
+            <div class="ct-title">
+                <div class="gd"></div>
+                💬 &nbsp;SalesNova AI Hub
+            </div>
+            <div style="display:flex; align-items:center; gap:9px;">
+                <span style="font-size:11px; color:#334155; text-transform:uppercase; letter-spacing:.08em;">Agent</span>
+                <span class="chat-agent-badge">{current_agent_display}</span>
+            </div>
+        </div>
+        <div class="chat-body">
+    """, unsafe_allow_html=True)
+
+    # ── Quick actions ──────────────────────────────────────────────────────────
+    QUICK_ACTIONS = [
+        ("📊", "Pipeline summary"),
+        ("🏆", "Show highest deal"),
+        ("📋", "Show last deal"),
+        ("✉️", "Draft follow-up email"),
+        ("🎯", "Qualify a lead"),
+        ("📈", "Revenue report"),
+    ]
+    qa_cols = st.columns(len(QUICK_ACTIONS))
+    for i, (icon, label) in enumerate(QUICK_ACTIONS):
+        if qa_cols[i].button(f"{icon} {label}", key=f"qa_{i}", use_container_width=True):
+            st.session_state["_pending_input"] = label
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # ── Message history ────────────────────────────────────────────────────────
+    chat_container = st.container(height=390)
+    with chat_container:
+        if not st.session_state.messages:
+            st.markdown("""
+            <div class="empty-chat">
+                <div class="icon">⚡</div>
+                <div class="title">SalesNova AI is ready</div>
+                <div class="hint">Ask about leads, deals, pipeline analytics, or tap a quick action above.</div>
+            </div>
+            """, unsafe_allow_html=True)
+        else:
+            for i, msg in enumerate(st.session_state.messages):
+                with st.chat_message(msg["role"]):
+                    st.markdown(msg["content"])
+                    ts = msg.get("timestamp", "")
+                    if msg["role"] == "assistant":
+                        srcs = msg.get("sources", [])
+                        render_sources(srcs)
+                        st.markdown(f"""
+                        <div class="msg-meta-row">
+                            <span class="msg-time">🕒 {ts}</span>
+                        </div>
+                        """, unsafe_allow_html=True)
+                        render_copy_button(msg["content"], f"h_{i}")
+                    else:
+                        st.markdown(f'<div style="text-align:right;"><span class="msg-time">🕒 {ts}</span></div>', unsafe_allow_html=True)
+
+    # ── Chat input ─────────────────────────────────────────────────────────────
+    user_input = st.chat_input("Ask SalesNova about leads, deals, pipeline, or get sales insights…")
 
 if st.session_state.get("_pending_input"):
     user_input = st.session_state.pop("_pending_input")
@@ -1358,23 +1555,23 @@ if user_input:
             """, unsafe_allow_html=True)
             render_copy_button(response_text, f"new_{len(st.session_state.messages)}")
 
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": response_text,
-        "timestamp": resp_ts,
-        "sources": sources,
-    })
-    st.rerun()
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": response_text,
+            "timestamp": resp_ts,
+            "sources": sources,
+        })
+        st.rerun()
 
-# ── Utility bar ────────────────────────────────────────────────────────────────
-st.markdown("<hr>", unsafe_allow_html=True)
-u1, u2, u3, _spacer, u4 = st.columns([1, 1, 1, 4, 1])
-u1.button("🎙️ Voice",  help="Voice input (coming soon)",       use_container_width=True)
-u2.button("📎 Attach",  help="Attach CSV / data (coming soon)", use_container_width=True)
-u3.button("📤 Export",  help="Export chat history",            use_container_width=True)
-if u4.button("🗑️ Clear", help="Clear chat history",            use_container_width=True):
-    st.session_state.messages = []
-    st.session_state["active_agent"] = "Manager Agent"
-    st.rerun()
+    # ── Utility bar ────────────────────────────────────────────────────────────
+    st.markdown("<hr>", unsafe_allow_html=True)
+    u1, u2, u3, _spacer, u4 = st.columns([1, 1, 1, 4, 1])
+    u1.button("🎙️ Voice",  help="Voice input (coming soon)",       use_container_width=True)
+    u2.button("📎 Attach",  help="Attach CSV / data (coming soon)", use_container_width=True)
+    u3.button("📤 Export",  help="Export chat history",            use_container_width=True)
+    if u4.button("🗑️ Clear", help="Clear chat history",            use_container_width=True):
+        st.session_state.messages = []
+        st.session_state["active_agent"] = "Manager Agent"
+        st.rerun()
 
-st.markdown("</div></div>", unsafe_allow_html=True)
+    st.markdown("</div></div>", unsafe_allow_html=True)
