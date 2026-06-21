@@ -56,7 +56,7 @@ st.markdown("""
   --sky: #38bdf8;
 }
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*, *::before, *::after { box-sizing: border-box; }
 
 .stApp {
     background: #04091c !important;
@@ -64,7 +64,20 @@ st.markdown("""
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
 }
 
-#MainMenu, footer, header { visibility: hidden; }
+/* Hide only the menu and footer — keep header visible so sidebar toggle works */
+#MainMenu { visibility: hidden; }
+footer { visibility: hidden; }
+header[data-testid="stHeader"] {
+    background: #04091c !important;
+    border-bottom: 1px solid rgba(244,114,182,.08) !important;
+}
+/* Hide deploy button but keep sidebar toggle */
+header[data-testid="stHeader"] button[kind="header"],
+header[data-testid="stHeader"] .stDeployButton,
+header[data-testid="stHeader"] [data-testid="stToolbar"] { visibility: hidden; }
+/* Always keep sidebar toggle visible */
+header button[data-testid="collapsedControl"],
+[data-testid="collapsedControl"] { visibility: visible !important; }
 
 .block-container {
     padding-top: 0 !important;
