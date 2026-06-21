@@ -91,12 +91,49 @@ header button[data-testid="collapsedControl"],
 section[data-testid="stSidebar"] {
     background: #030817 !important;
     border-right: 1px solid rgba(244,114,182,.12) !important;
-    min-width: 248px !important;
-    max-width: 248px !important;
 }
-section[data-testid="stSidebar"] > div {
-    padding-top: 0 !important;
+section[data-testid="stSidebar"] > div,
+section[data-testid="stSidebar"] > div > div {
     background: #030817 !important;
+}
+
+/* Radio nav styling */
+section[data-testid="stSidebar"] .stRadio > div {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+}
+section[data-testid="stSidebar"] .stRadio label {
+    display: flex !important;
+    align-items: center !important;
+    padding: 10px 16px !important;
+    border-radius: 8px !important;
+    color: #94a3b8 !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    transition: all 0.15s !important;
+    border-left: 3px solid transparent !important;
+    margin: 0 !important;
+}
+section[data-testid="stSidebar"] .stRadio label:hover {
+    background: rgba(244,114,182,.07) !important;
+    color: #f9a8d4 !important;
+    border-left-color: rgba(244,114,182,.3) !important;
+}
+section[data-testid="stSidebar"] .stRadio label[data-checked="true"],
+section[data-testid="stSidebar"] .stRadio input:checked + div {
+    background: rgba(244,114,182,.12) !important;
+    color: #f1f5f9 !important;
+    border-left-color: #f472b6 !important;
+    font-weight: 600 !important;
+}
+/* Hide the radio circle dot */
+section[data-testid="stSidebar"] .stRadio input[type="radio"] { display: none !important; }
+section[data-testid="stSidebar"] .stRadio [data-testid="stMarkdownContainer"] p {
+    color: inherit !important;
+    font-size: 13px !important;
+    margin: 0 !important;
 }
 
 .sb-logo {
@@ -663,7 +700,7 @@ div[data-testid="stChatMessage"] {
     background: rgba(0,0,0,0) !important;
 }
 
-/* ── All buttons default ──────────────────────────────── */
+/* ── Buttons ──────────────────────────────────────────── */
 .stButton button {
     background: rgba(244,114,182,.08) !important;
     border: 1px solid rgba(244,114,182,.18) !important;
@@ -677,31 +714,6 @@ div[data-testid="stChatMessage"] {
     background: rgba(244,114,182,.18) !important;
     border-color: rgba(244,114,182,.4) !important;
     color: #fff !important;
-}
-
-/* ── Sidebar nav buttons ──────────────────────────────── */
-section[data-testid="stSidebar"] .stButton button {
-    background: rgba(0,0,0,0) !important;
-    border: none !important;
-    border-left: 3px solid transparent !important;
-    border-radius: 0 !important;
-    color: #94a3b8 !important;
-    font-size: 13px !important;
-    font-weight: 500 !important;
-    text-align: left !important;
-    padding: 10px 20px !important;
-    width: 100% !important;
-    box-shadow: none !important;
-    justify-content: flex-start !important;
-}
-section[data-testid="stSidebar"] .stButton button:hover {
-    background: rgba(244,114,182,.07) !important;
-    border-left-color: rgba(244,114,182,.35) !important;
-    color: #f9a8d4 !important;
-}
-section[data-testid="stSidebar"] .stButton button:focus {
-    box-shadow: none !important;
-    outline: none !important;
 }
 .stTabs [data-baseweb="tab-list"] {
     background: transparent !important;
@@ -835,21 +847,25 @@ with st.sidebar:
         '</div>',
         unsafe_allow_html=True,
     )
-    st.markdown('<div class="sb-section">Navigation</div>', unsafe_allow_html=True)
 
-    for label, icon in NAV_ITEMS:
-        is_active = st.session_state.page == label
-        if is_active:
-            # Highlight active item with pink left border via scoped CSS
-            st.markdown(
-                f'<style>section[data-testid="stSidebar"] div[data-testid="stButton"]:nth-of-type({NAV_ITEMS.index((label, icon)) + 1}) button'
-                f'{{background:rgba(244,114,182,.12) !important;border-left:3px solid #f472b6 !important;'
-                f'color:#f1f5f9 !important;font-weight:600 !important;}}</style>',
-                unsafe_allow_html=True,
-            )
-        if st.button(f"{icon}  {label}", key=f"nav_{label}", use_container_width=True):
-            st.session_state.page = label
-            st.rerun()
+    nav_labels = [f"{icon}  {label}" for label, icon in NAV_ITEMS]
+    current_label = next(
+        (f"{icon}  {label}" for label, icon in NAV_ITEMS if label == st.session_state.page),
+        nav_labels[0],
+    )
+    selected = st.radio(
+        "Navigation",
+        nav_labels,
+        index=nav_labels.index(current_label),
+        label_visibility="collapsed",
+    )
+    # Update page from radio selection
+    selected_page = selected.split("  ", 1)[1] if "  " in selected else selected
+    if selected_page != st.session_state.page:
+        st.session_state.page = selected_page
+        st.rerun()
+
+    st.markdown("<hr style='border-color:rgba(244,114,182,.1);margin:12px 0'>", unsafe_allow_html=True)
 
     current_agent = st.session_state.active_agent
     st.markdown(
