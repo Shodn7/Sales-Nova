@@ -47,7 +47,18 @@ def extract_entities(user_input: str) -> dict:
             "deal_id": int(deal_match.group("deal_id")),
             "stage":   deal_match.group("stage").strip(),
         }
-
+    # Fast rule for: update deal 100025 value 70000
+    deal_value_match = re.search(
+        r"(?:update|change|modify)\s+deal\s+(?P<deal_id>\d+)\s+value\s+(?P<value>\d+)",
+        lower,
+    )
+    if deal_value_match:
+        return {
+            **BASE_ENTITIES,
+            "deal_id": int(deal_value_match.group("deal_id")),
+            "budget": int(deal_value_match.group("value")),
+        }
+    
     # Fast rule for: update lead 100026 to qualified
     lead_id_match = re.search(r"lead\s+(\d+)", lower)
     stage_match = re.search(r"\bto\s+([a-zA-Z_ -]+)$", lower)
