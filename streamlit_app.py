@@ -643,9 +643,54 @@ div[data-testid="stChatInput"] {
     color: #f1f5f9 !important;
 }
 div[data-testid="stChatMessage"] {
-    background: transparent !important;
+    background: rgba(0,0,0,0) !important;
 }
-.stButton button {
+
+/* Sidebar nav buttons */
+section[data-testid="stSidebar"] .stButton button {
+    background: rgba(0,0,0,0) !important;
+    border: none !important;
+    border-left: 3px solid rgba(0,0,0,0) !important;
+    border-radius: 0 !important;
+    color: #64748b !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    text-align: left !important;
+    padding: 9px 20px !important;
+    width: 100% !important;
+    transition: all .15s !important;
+    font-family: 'Inter', sans-serif !important;
+    box-shadow: none !important;
+}
+section[data-testid="stSidebar"] .stButton button:hover {
+    background: rgba(244,114,182,.06) !important;
+    color: #f9a8d4 !important;
+    border-left-color: rgba(244,114,182,.3) !important;
+}
+section[data-testid="stSidebar"] .stButton.nav-active button {
+    background: rgba(244,114,182,.1) !important;
+    border-left-color: #f472b6 !important;
+    color: #f1f5f9 !important;
+    font-weight: 600 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stButton"] {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Non-nav sidebar buttons (Refresh) */
+section[data-testid="stSidebar"] .refresh-btn button {
+    background: rgba(244,114,182,.08) !important;
+    border: 1px solid rgba(244,114,182,.2) !important;
+    border-radius: 8px !important;
+    color: #f9a8d4 !important;
+    margin: 0 12px !important;
+    width: calc(100% - 24px) !important;
+}
+
+/* Main content buttons */
+.main .stButton button,
+section[data-testid="stMain"] .stButton button {
     background: rgba(244,114,182,.1) !important;
     border: 1px solid rgba(244,114,182,.2) !important;
     color: #f9a8d4 !important;
@@ -654,7 +699,8 @@ div[data-testid="stChatMessage"] {
     font-weight: 500 !important;
     transition: all .15s !important;
 }
-.stButton button:hover {
+.main .stButton button:hover,
+section[data-testid="stMain"] .stButton button:hover {
     background: rgba(244,114,182,.2) !important;
     border-color: rgba(244,114,182,.4) !important;
     color: #fff !important;
@@ -796,12 +842,18 @@ with st.sidebar:
     st.markdown('<div class="sb-section">Navigation</div>', unsafe_allow_html=True)
 
     for label, icon in NAV_ITEMS:
-        active_cls = "active" if st.session_state.page == label else ""
-        if st.button(
-            f"{icon}  {label}",
-            key=f"nav_{label}",
-            use_container_width=True,
-        ):
+        is_active = st.session_state.page == label
+        # Inject per-button active style via a wrapping div with a unique key
+        if is_active:
+            st.markdown(
+                f'<style>'
+                f'div[data-testid="stSidebar"] [data-testid="stButton"]:has(button[kind="secondary"][id="nav_{label}"]) button,'
+                f'section[data-testid="stSidebar"] div:has(> button#nav_{label}) button'
+                f'{{ background: rgba(244,114,182,.1) !important; border-left: 3px solid #f472b6 !important;'
+                f'color: #f1f5f9 !important; font-weight: 600 !important; }}</style>',
+                unsafe_allow_html=True,
+            )
+        if st.button(f"{icon}  {label}", key=f"nav_{label}", use_container_width=True):
             st.session_state.page = label
             st.rerun()
 
@@ -1255,9 +1307,9 @@ def page_dashboard():
             mode="lines",
         ))
         fig.update_layout(
-            paper_bgcolor="transparent", plot_bgcolor="transparent",
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
             font=dict(color="#64748b", family="Inter", size=11),
-            legend=dict(bgcolor="transparent", font=dict(color="#64748b")),
+            legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(color="#64748b")),
             margin=dict(l=0, r=0, t=10, b=0),
             height=220,
             xaxis=dict(showgrid=False, color="#2e4455"),
@@ -1280,7 +1332,7 @@ def page_dashboard():
                 textfont=dict(color="#64748b", size=11),
             ))
             fig2.update_layout(
-                paper_bgcolor="transparent", plot_bgcolor="transparent",
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                 font=dict(color="#64748b", family="Inter", size=11),
                 margin=dict(l=0, r=30, t=10, b=0),
                 height=220,
@@ -1543,7 +1595,7 @@ def page_analytics():
             textfont=dict(color="#64748b", size=10),
         ))
         fig.update_layout(
-            paper_bgcolor="transparent", plot_bgcolor="transparent",
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
             font=dict(color="#64748b", family="Inter", size=11),
             margin=dict(l=0, r=0, t=10, b=0), height=300,
             xaxis=dict(showgrid=False, color="#2e4455"),
@@ -1568,7 +1620,7 @@ def page_analytics():
             textfont=dict(color="#f1f5f9"),
         ))
         fig2.update_layout(
-            paper_bgcolor="transparent", plot_bgcolor="transparent",
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
             font=dict(color="#64748b", family="Inter", size=12),
             margin=dict(l=0, r=0, t=10, b=0), height=300,
         )
@@ -1588,9 +1640,9 @@ def page_analytics():
             textfont=dict(color="#f1f5f9", size=12),
         ))
         fig3.update_layout(
-            paper_bgcolor="transparent",
+            paper_bgcolor="rgba(0,0,0,0)",
             font=dict(color="#64748b", family="Inter"),
-            legend=dict(bgcolor="transparent", font=dict(color="#64748b")),
+            legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(color="#64748b")),
             margin=dict(l=0, r=0, t=10, b=0), height=300,
         )
         st.plotly_chart(fig3, use_container_width=True, config={"displayModeBar": False})
