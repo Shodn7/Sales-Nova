@@ -1725,11 +1725,13 @@ def page_ai():
 # PAGE: SALES PIPELINE  (Kanban)
 # ─────────────────────────────────────────────────────────────────────────────
 def page_pipeline():
-    page_header("Sales Pipeline", "Kanban view — drag deals through the funnel")
+    from datetime import date as _date, datetime as _dt
+    import math
 
     deals_df = read_query("""
         SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
-               companies.name AS company_name, contacts.name AS contact_name
+               companies.name AS company_name, contacts.name AS contact_name,
+               leads.owner, leads.created_at
         FROM deals JOIN leads ON deals.lead_id=leads.id
         JOIN companies ON leads.company_id=companies.id
         JOIN contacts ON leads.contact_id=contacts.id
@@ -1737,37 +1739,185 @@ def page_pipeline():
     """)
 
     stages = ["Prospecting","Qualification","Proposal","Negotiation","Closed Won"]
+    # default probability per stage
+    stage_prob = {"Prospecting":20,"Qualification":40,"Proposal":60,"Negotiation":80,"Closed Won":100}
+    # accent colour per stage (bar gradient)
+    stage_bar  = {"Prospecting":"#f472b6","Qualification":"#f59e0b",
+                  "Proposal":"#38bdf8","Negotiation":"#38bdf8","Closed Won":"#34d399"}
+
     stage_map: dict[str, list] = {s: [] for s in stages}
     if not deals_df.empty:
         for _, row in deals_df.iterrows():
             s = str(row.get("stage","Prospecting"))
             stage_map[s if s in stage_map else "Prospecting"].append(row)
 
-    cols = st.columns(5, gap="small")
-    for i, (stage, col) in enumerate(zip(stages, cols)):
-        with col:
-            prob = (i + 1) * 20
-            fill_cls = "prob-fill-g" if prob > 60 else ("prob-fill-o" if prob > 30 else "prob-fill-r")
-            count = len(stage_map[stage])
-            st.markdown(
-                f'<div class="kb-col">'
-                f'<div class="kb-col-hdr">{stage}<span class="kb-count">{count}</span></div>',
-                unsafe_allow_html=True,
-            )
-            if count == 0:
-                st.markdown('<div style="font-size:11.5px;color:#334155;text-align:center;padding:24px 0;">No deals</div>', unsafe_allow_html=True)
-            for row in stage_map[stage][:8]:
-                val = float(row.get("value", 0))
-                st.markdown(
-                    f'<div class="deal-card">'
-                    f'<div class="deal-company">{row["company_name"]}</div>'
-                    f'<div class="deal-value">${val:,.0f}</div>'
-                    f'<div class="deal-date">{str(row.get("expected_close_date",""))[:10] or "—"}</div>'
-                    f'<div class="prob-bar"><div class="{fill_cls}" style="width:{prob}%"></div></div>'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
-            st.markdown('</div>', unsafe_allow_html=True)
+    total_deals = sum(len(v) for v in stage_map.values())
+    total_value = deals_df["value"].astype(float).sum() if not deals_df.empty else 0
+
+    def fmt_sar(v):
+        v = float(v)
+        if v >= 1_000_000: return f"SAR {v/1_000_000:.1f}M"
+        if v >= 1_000:     return f"SAR {v/1_000:.0f}K"
+        return f"SAR {v:,.0f}"
+
+    def days_ago(ts):
+        try:
+            d = _dt.fromisoformat(str(ts)[:19])
+            n = (_dt.now() - d).days
+            if n == 0: return "Today"
+            if n == 1: return "1d ago"
+            return f"{n}d ago"
+        except Exception:
+            return "—"
+
+    page_header(
+        "Sales Pipeline",
+        f"{total_deals} active deals · {fmt_sar(total_value)} total value",
+    )
+
+    # ── Kanban HTML ───────────────────────────────────────────────────────────
+    html = '<div class="kb-board">'
+
+    for stage in stages:
+        rows   = stage_map[stage]
+        count  = len(rows)
+        sv     = sum(float(r.get("value",0)) for r in rows)
+        prob   = stage_prob[stage]
+        bar_c  = stage_bar[stage]
+        closed = stage == "Closed Won"
+
+        # Stage header card
+        html += f'''
+<div class="kb-col2">
+  <div class="kb-stage-hdr">
+    <div class="kb-stage-label">{stage.upper()}</div>
+    <div class="kb-stage-val">{fmt_sar(sv)}</div>
+    <div class="kb-stage-sub">{count} deal{"s" if count!=1 else ""}</div>
+  </div>'''
+
+        if count == 0:
+            html += '<div class="kb-empty">No deals</div>'
+
+        for row in rows[:10]:
+            val      = float(row.get("value", 0))
+            company  = row.get("company_name","—")
+            owner    = row.get("owner","—")
+            created  = days_ago(row.get("created_at",""))
+
+            html += f'''
+  <div class="kb-card2">
+    <div class="kb-card-company">{company}</div>
+    <div class="kb-card-value">{fmt_sar(val)}</div>
+    <div class="kb-card-meta">{owner} · {created}</div>
+    <div class="kb-prob-bar"><div class="kb-prob-fill" style="width:{prob}%;background:{bar_c}"></div></div>'''
+
+            if closed:
+                html += '<div class="kb-closed-badge">✅ Closed</div>'
+            else:
+                html += f'<div class="kb-prob-label">{prob}% probability</div>'
+
+            html += '</div>'  # kb-card2
+
+        html += '</div>'  # kb-col2
+
+    html += '</div>'  # kb-board
+
+    st.markdown(f"""
+<style>
+.kb-board {{
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+    margin-top: 8px;
+}}
+.kb-col2 {{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}}
+.kb-stage-hdr {{
+    background: var(--surf2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 16px 14px 14px;
+    margin-bottom: 2px;
+}}
+.kb-stage-label {{
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    color: var(--muted);
+    margin-bottom: 6px;
+}}
+.kb-stage-val {{
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--pink);
+    line-height: 1.1;
+}}
+.kb-stage-sub {{
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 4px;
+}}
+.kb-card2 {{
+    background: var(--surf2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+    transition: border-color .15s, transform .15s;
+}}
+.kb-card2:hover {{
+    border-color: rgba(244,114,182,.3);
+    transform: translateY(-1px);
+}}
+.kb-card-company {{
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 2px;
+}}
+.kb-card-value {{
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--pink);
+    margin-bottom: 4px;
+}}
+.kb-card-meta {{
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+}}
+.kb-prob-bar {{
+    height: 4px;
+    background: rgba(255,255,255,.07);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 5px;
+}}
+.kb-prob-fill {{
+    height: 100%;
+    border-radius: 4px;
+    transition: width .3s;
+}}
+.kb-prob-label {{
+    font-size: 10.5px;
+    color: var(--muted);
+}}
+.kb-closed-badge {{
+    font-size: 11px;
+    color: #34d399;
+    font-weight: 600;
+}}
+.kb-empty {{
+    font-size: 11.5px;
+    color: var(--dim);
+    text-align: center;
+    padding: 20px 0;
+}}
+</style>
+{html}
+""", unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: LEADS & CONTACTS
