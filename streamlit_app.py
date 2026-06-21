@@ -32,608 +32,673 @@ st.set_page_config(
 )
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# DESIGN SYSTEM — CSS
+# DESIGN SYSTEM — CSS (from SalesNova Dashboard.html handoff)
 # ═══════════════════════════════════════════════════════════════════════════════
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
-/* ══════════════════════════════════════════════════════════
-   SALESNOVA — Pink/Cyan Design System
-   Primary: #f472b6 (pink)  Secondary: #38bdf8 (sky)
-   ══════════════════════════════════════════════════════════ */
+:root {
+  --a: #f472b6;
+  --ag: rgba(244,114,182,.22);
+  --ad: rgba(244,114,182,.1);
+  --bg: #04091c;
+  --sb: #030817;
+  --card: #071020;
+  --card2: #050d1a;
+  --t: #f1f5f9;
+  --tm: #64748b;
+  --td: #2e4455;
+  --b: rgba(244,114,182,.1);
+  --pk: #f43f8e;
+  --in: #38bdf8;
+  --or: #fb923c;
+  --sky: #38bdf8;
+}
 
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 .stApp {
-    background: #04091c;
-    color: #E2E8F0;
+    background: #04091c !important;
+    color: #f1f5f9;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
 }
 
 #MainMenu, footer, header { visibility: hidden; }
 
 .block-container {
-    padding-top: 1.25rem !important;
-    padding-bottom: 2rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 1rem !important;
     max-width: 100% !important;
+    padding-left: 1.5rem !important;
+    padding-right: 1.5rem !important;
 }
 
 /* ── Sidebar ──────────────────────────────────────────── */
 section[data-testid="stSidebar"] {
     background: #030817 !important;
-    border-right: 1px solid rgba(244,114,182,0.12) !important;
+    border-right: 1px solid rgba(244,114,182,.12) !important;
+    width: 248px !important;
 }
 section[data-testid="stSidebar"] > div { padding-top: 0 !important; }
 
-.sb-brand {
-    padding: 20px 16px 14px;
-    border-bottom: 1px solid rgba(244,114,182,0.12);
-    margin-bottom: 12px;
+.sb-logo {
+    padding: 22px 20px 16px;
+    border-bottom: 1px solid rgba(244,114,182,.08);
+    margin-bottom: 8px;
 }
-.sb-brand .logo-text {
-    font-size: 22px;
-    font-weight: 900;
-    background: linear-gradient(135deg, #f472b6 0%, #38bdf8 100%);
+.sb-logo-title {
+    font-size: 20px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #f472b6, #38bdf8);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
     letter-spacing: -0.5px;
-    display: block;
 }
-.sb-brand .tagline {
+.sb-logo-sub {
     font-size: 10px;
     color: #4a6580;
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-    margin-top: 3px;
-    display: block;
+    margin-top: 2px;
+    letter-spacing: 0.05em;
 }
 
-.sb-section-label {
-    font-size: 9.5px !important;
-    font-weight: 800 !important;
-    color: #4a6580 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.14em !important;
-    padding: 0 6px !important;
-    margin: 14px 0 5px !important;
-    display: block;
-}
-
-/* Sidebar Radio */
-.stRadio > div {
-    gap: 1px !important;
-    display: flex !important;
-    flex-direction: column !important;
-}
-.stRadio > div > label {
-    border-radius: 9px !important;
-    padding: 10px 12px !important;
-    color: #64748B !important;
-    font-size: 13.5px !important;
-    font-weight: 500 !important;
-    width: 100% !important;
-    cursor: pointer !important;
-    transition: all 0.14s ease !important;
-    border: 1px solid transparent !important;
-    margin: 0 !important;
-}
-.stRadio > div > label:hover {
-    background: rgba(244,114,182,0.07) !important;
-    color: #f9a8d4 !important;
-}
-.stRadio > div [data-testid="stMarkdownContainer"] p {
-    font-size: 13.5px !important;
-    margin: 0 !important;
-}
-
-/* Active-agent pill */
-.agent-pill {
-    background: linear-gradient(135deg, rgba(244,114,182,0.1), rgba(56,189,248,0.1));
-    border: 1px solid rgba(244,114,182,0.28);
-    border-radius: 12px;
-    padding: 10px 12px;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin: 6px 0;
-}
-.agent-pill .pulse-dot {
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    background: #f472b6;
-    box-shadow: 0 0 8px rgba(244,114,182,0.8);
-    flex-shrink: 0;
-    animation: pulse-pink 2s ease-in-out infinite;
-}
-.agent-pill .agent-info .lbl {
-    font-size: 9.5px;
+.sb-section {
+    font-size: 9px;
+    font-weight: 700;
     color: #4a6580;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
-}
-.agent-pill .agent-info .name {
-    font-size: 12.5px;
-    font-weight: 700;
-    color: #f472b6;
-    line-height: 1.3;
-    margin-top: 1px;
+    letter-spacing: 0.13em;
+    padding: 12px 20px 6px;
 }
 
-/* ── Animations ───────────────────────────────────────── */
-@keyframes pulse-pink {
-    0%, 100% { box-shadow: 0 0 6px rgba(244,114,182,0.7); }
-    50%       { box-shadow: 0 0 16px rgba(244,114,182,1); }
-}
-@keyframes shimmer-pink {
-    0%   { background-position: -200% 0; }
-    100% { background-position:  200% 0; }
-}
-@keyframes dot-bounce {
-    0%, 80%, 100% { transform: translateY(0);   opacity: 0.25; }
-    40%           { transform: translateY(-7px); opacity: 1; }
-}
-@keyframes fade-in {
-    from { opacity: 0; transform: translateY(6px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes glow-pulse {
-    0%, 100% { opacity: 0.5; }
-    50%       { opacity: 1; }
-}
-
-/* ── App header ────────────────────────────────────────── */
-.app-header {
-    background: linear-gradient(135deg,
-        rgba(244,114,182,0.08) 0%,
-        rgba(7,16,32,0.95)    40%,
-        rgba(56,189,248,0.06) 100%);
-    border: 1px solid rgba(244,114,182,0.2);
-    border-radius: 18px;
-    padding: 18px 26px;
-    margin-bottom: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: relative;
-    overflow: hidden;
-}
-.app-header::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, #f472b6 30%, #38bdf8 70%, transparent);
-    animation: glow-pulse 3s ease-in-out infinite;
-}
-.app-header .title {
-    font-size: 26px;
-    font-weight: 900;
-    background: linear-gradient(90deg, #f1f5f9 0%, #f472b6 50%, #38bdf8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    letter-spacing: -0.5px;
-    line-height: 1.15;
-}
-.app-header .sub {
-    color: #2e4455;
-    font-size: 12px;
-    margin-top: 5px;
-    font-weight: 400;
-}
-.live-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    background: rgba(244,114,182,0.08);
-    border: 1px solid rgba(244,114,182,0.25);
-    border-radius: 20px;
-    padding: 6px 14px;
-    color: #f472b6;
-    font-size: 12px;
-    font-weight: 600;
-}
-.live-dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: #f472b6;
-    box-shadow: 0 0 8px #f472b6;
-    animation: pulse-pink 2s infinite;
-}
-
-/* ── Metric cards ──────────────────────────────────────── */
-div[data-testid="metric-container"] {
-    background: #071020 !important;
-    border: 1px solid rgba(244,114,182,0.1) !important;
-    border-radius: 12px !important;
-    padding: 16px 18px !important;
-    transition: all 0.2s ease !important;
-    position: relative;
-    overflow: hidden;
-}
-div[data-testid="metric-container"]::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; height: 2px;
-    background: #f472b6;
-    opacity: 0.6;
-}
-div[data-testid="metric-container"]:nth-child(even)::before {
-    background: #38bdf8;
-}
-div[data-testid="metric-container"]:hover {
-    transform: translateY(-2px) !important;
-    border-color: rgba(244,114,182,0.3) !important;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.4), 0 0 20px rgba(244,114,182,0.08) !important;
-}
-div[data-testid="metric-container"] label {
-    color: #2e4455 !important;
-    font-size: 10px !important;
-    font-weight: 800 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.1em !important;
-}
-div[data-testid="metric-container"] [data-testid="stMetricValue"] {
-    color: #f1f5f9 !important;
-    font-size: 1.6rem !important;
-    font-weight: 800 !important;
-    letter-spacing: -0.5px !important;
-}
-div[data-testid="metric-container"] [data-testid="stMetricDelta"] {
-    color: #f472b6 !important;
-    font-size: 11px !important;
-    font-weight: 600 !important;
-}
-div[data-testid="metric-container"] [data-testid="stMetricDelta"] svg {
-    fill: #f472b6 !important;
-}
-
-/* ── Section headers ────────────────────────────────────── */
-.sec-header {
+.nav-btn {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 14px;
-    animation: fade-in 0.3s ease;
+    width: 100%;
+    padding: 9px 20px;
+    background: transparent;
+    border: none;
+    border-left: 3px solid transparent;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+    font-family: 'Inter', sans-serif;
 }
-.sec-header h3 {
-    font-size: 17px !important;
-    font-weight: 800 !important;
-    color: #f1f5f9 !important;
-    margin: 0 !important;
-    letter-spacing: -0.3px;
+.nav-btn:hover {
+    background: rgba(244,114,182,.06);
+    color: #f9a8d4;
+    border-left-color: rgba(244,114,182,.3);
 }
-.sec-tag {
-    font-size: 9.5px;
-    font-weight: 800;
-    background: rgba(244,114,182,0.1);
-    border: 1px solid rgba(244,114,182,0.25);
-    color: #f472b6;
-    padding: 3px 9px;
-    border-radius: 20px;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-}
-
-/* ── Chat hero ─────────────────────────────────────────── */
-.chat-hero-wrap {
-    background: #071020;
-    border: 1px solid rgba(244,114,182,0.2);
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 40px rgba(244,114,182,0.04);
-    position: relative;
-}
-.chat-hero-wrap::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, #f472b6, #38bdf8, #f472b6);
-    background-size: 200% 100%;
-    animation: shimmer-pink 4s linear infinite;
-}
-
-.chat-top-bar {
-    background: linear-gradient(135deg, rgba(244,114,182,0.08) 0%, rgba(56,189,248,0.05) 100%);
-    border-bottom: 1px solid rgba(244,114,182,0.1);
-    padding: 14px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-.chat-top-bar .ct-title {
-    font-size: 14px;
-    font-weight: 800;
+.nav-btn.active {
+    background: rgba(244,114,182,.1);
+    border-left-color: #f472b6;
     color: #f1f5f9;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-}
-.chat-top-bar .ct-title .gd {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: #f472b6;
-    box-shadow: 0 0 10px rgba(244,114,182,0.9);
-    animation: pulse-pink 2s infinite;
-}
-.chat-agent-badge {
-    font-size: 11px;
-    font-weight: 700;
-    color: #f472b6;
-    background: rgba(244,114,182,0.1);
-    border: 1px solid rgba(244,114,182,0.22);
-    border-radius: 20px;
-    padding: 4px 12px;
-}
-
-.chat-body { padding: 14px 18px 16px; }
-
-/* ── Buttons ─────────────────────────────────────────────── */
-.stButton > button {
-    background: rgba(244,114,182,0.07) !important;
-    border: 1px solid rgba(244,114,182,0.2) !important;
-    color: #f9a8d4 !important;
-    border-radius: 9px !important;
-    font-weight: 600 !important;
-    font-size: 12px !important;
-    transition: all 0.16s ease !important;
-    padding: 0.36rem 0.65rem !important;
-    font-family: 'Inter', sans-serif !important;
-}
-.stButton > button:hover {
-    background: rgba(244,114,182,0.15) !important;
-    border-color: rgba(244,114,182,0.45) !important;
-    color: #fce7f3 !important;
-    box-shadow: 0 4px 18px rgba(244,114,182,0.15) !important;
-    transform: translateY(-1px) !important;
-}
-
-/* ── Chat messages ──────────────────────────────────────── */
-[data-testid="stChatMessageContent"] p {
-    color: #CBD5E1 !important;
-    line-height: 1.78 !important;
-    font-size: 14px !important;
-}
-[data-testid="stChatMessageContent"] strong { color: #f1f5f9 !important; }
-[data-testid="stChatMessageContent"] code {
-    background: rgba(244,114,182,0.08) !important;
-    border: 1px solid rgba(244,114,182,0.18) !important;
-    border-radius: 4px !important;
-    padding: 2px 6px !important;
-    font-size: 12.5px !important;
-    color: #f9a8d4 !important;
-}
-[data-testid="stChatMessageContent"] ul,
-[data-testid="stChatMessageContent"] ol,
-[data-testid="stChatMessageContent"] li { color: #CBD5E1 !important; }
-
-/* ── Chat input ─────────────────────────────────────────── */
-div[data-testid="stChatInput"],
-div[data-testid="stChatInput"] > div,
-div[data-testid="stChatInput"] > div > div,
-.stChatInput, .stChatInput > div {
-    background: #040c1e !important;
-    border: 1.5px solid rgba(244,114,182,0.25) !important;
-    border-radius: 14px !important;
-    transition: all 0.2s ease !important;
-}
-div[data-testid="stChatInput"] > div:focus-within,
-div[data-testid="stChatInput"]:focus-within {
-    border-color: #f472b6 !important;
-    box-shadow: 0 0 0 3px rgba(244,114,182,0.08), 0 0 24px rgba(244,114,182,0.06) !important;
-}
-div[data-testid="stChatInput"] textarea,
-div[data-testid="stChatInput"] input,
-.stChatInput textarea {
-    background: transparent !important;
-    color: #E2E8F0 !important;
-    font-size: 13.5px !important;
-    font-family: 'Inter', sans-serif !important;
-}
-div[data-testid="stChatInput"] textarea::placeholder,
-.stChatInput textarea::placeholder { color: #1e3a4c !important; }
-
-/* ── Chat containers — kill white ────────────────────────── */
-[data-testid="stChatMessage"],
-[data-testid="stChatMessageContent"],
-.stChatMessage { background: transparent !important; }
-.stApp div[class*="Chat"], .stApp section[class*="Chat"] { background: transparent !important; }
-[data-testid="stVerticalBlock"] > div > div[data-testid="stVerticalBlock"] { background: transparent !important; }
-
-/* ── Typing dots ────────────────────────────────────────── */
-.typing-wrap { display: flex; align-items: center; gap: 5px; padding: 10px 2px 4px; }
-.td {
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    background: #f472b6;
-    animation: dot-bounce 1.3s ease-in-out infinite;
-}
-.td:nth-child(2) { animation-delay: 0.16s; }
-.td:nth-child(3) { animation-delay: 0.32s; }
-
-/* ── Source pills ───────────────────────────────────────── */
-.source-wrap { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-.src-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    background: rgba(56,189,248,0.08);
-    border: 1px solid rgba(56,189,248,0.2);
-    color: #7dd3fc;
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 10.5px;
     font-weight: 600;
 }
+.nav-icon { font-size: 15px; width: 20px; }
 
-/* ── Copy button ────────────────────────────────────────── */
-.copy-btn {
-    background: none;
-    border: 1px solid rgba(46,68,85,0.6);
-    color: #2e4455;
-    border-radius: 6px;
-    padding: 3px 9px;
-    font-size: 11px;
-    cursor: pointer;
-    transition: all 0.14s;
-    font-family: 'Inter', sans-serif;
-    line-height: 1.6;
+.sb-footer {
+    padding: 14px 20px;
+    border-top: 1px solid rgba(244,114,182,.08);
+    margin-top: 16px;
 }
-.copy-btn:hover {
-    border-color: rgba(244,114,182,0.4);
-    color: #f472b6;
-    background: rgba(244,114,182,0.06);
-}
-
-/* ── Msg meta ───────────────────────────────────────────── */
-.msg-meta-row {
+.sb-status {
     display: flex;
     align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: #4a6580;
+}
+.sb-status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 6px rgba(34,197,94,.6);
+    animation: pulse-dot 2s infinite;
+}
+.sb-agent-pill {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: rgba(244,114,182,.06);
+    border: 1px solid rgba(244,114,182,.15);
+    border-radius: 8px;
+    font-size: 11px;
+    color: #64748b;
+}
+.sb-agent-name {
+    color: #f472b6;
+    font-weight: 600;
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+@keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+/* ── Page header ──────────────────────────────────────── */
+.page-hdr {
+    display: flex;
     justify-content: space-between;
-    margin-top: 6px;
-    padding-top: 4px;
+    align-items: center;
+    padding: 20px 0 18px;
+    border-bottom: 1px solid rgba(244,114,182,.08);
+    margin-bottom: 24px;
 }
-.msg-time { font-size: 10.5px; color: #1e3a4c; }
-
-/* ── DataFrames ─────────────────────────────────────────── */
-.stDataFrame {
-    border: 1px solid rgba(244,114,182,0.1) !important;
-    border-radius: 12px !important;
-    overflow: hidden !important;
+.page-hdr-title {
+    font-size: 22px;
+    font-weight: 800;
+    color: #f1f5f9;
+    letter-spacing: -0.5px;
 }
-
-/* ── Expander ───────────────────────────────────────────── */
-details summary {
-    background: rgba(7,16,32,0.7) !important;
-    border: 1px solid rgba(244,114,182,0.1) !important;
-    border-radius: 10px !important;
-    padding: 10px 16px !important;
-    color: #2e4455 !important;
-    font-size: 13px !important;
-    font-family: 'Inter', sans-serif !important;
+.page-hdr-sub {
+    font-size: 13px;
+    color: #64748b;
+    margin-top: 3px;
 }
-
-/* ── Scrollbar ──────────────────────────────────────────── */
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
-::-webkit-scrollbar-thumb { background: rgba(244,114,182,0.25); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(244,114,182,0.5); }
-
-/* ── Divider ────────────────────────────────────────────── */
-hr {
-    border: none !important;
-    height: 1px !important;
-    background: linear-gradient(90deg, transparent, rgba(0,180,216,0.2), transparent) !important;
-    margin: 10px 0 !important;
+.live-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(34,197,94,.1);
+    border: 1px solid rgba(34,197,94,.2);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #22c55e;
 }
-
-/* ── Empty-state card ───────────────────────────────────── */
-.empty-chat {
-    text-align: center;
-    padding: 40px 20px;
-    animation: fade-in 0.4s ease;
-}
-.empty-chat .icon { font-size: 40px; margin-bottom: 12px; }
-.empty-chat .title { font-size: 16px; font-weight: 700; color: #2e4455; margin-bottom: 6px; }
-.empty-chat .hint  { font-size: 13px; color: #1e3a4c; }
-
-/* ── Context panel wrapper ──────────────────────────────── */
-.ctx-panel {
-    background: rgba(7,16,32,0.7);
-    border: 1px solid rgba(244,114,182,0.1);
-    border-radius: 16px;
-    padding: 18px 20px 16px;
-    margin-bottom: 4px;
-    animation: fade-in 0.3s ease;
+.live-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 6px rgba(34,197,94,.6);
+    animation: pulse-dot 2s infinite;
 }
 
-/* ── Split-screen right panel ───────────────────────────── */
-.right-panel { display: flex; flex-direction: column; gap: 14px; }
-.rp-card {
-    background: #071020;
-    border: 1px solid rgba(244,114,182,0.12);
-    border-radius: 14px;
-    padding: 14px 16px;
-    animation: fade-in 0.3s ease;
+/* ── KPI Cards ────────────────────────────────────────── */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.kpi {
     position: relative;
+    background: linear-gradient(135deg, #071020, #050d1a);
+    border: 1px solid rgba(244,114,182,.1);
+    border-radius: 16px;
+    padding: 20px;
     overflow: hidden;
+    transition: transform .2s, box-shadow .2s;
 }
-.rp-card::before {
+.kpi::before {
     content: '';
     position: absolute;
-    top: 0; left: 0; right: 0; height: 2px;
+    top: 0; left: 0; right: 0;
+    height: 2px;
     background: linear-gradient(90deg, #f472b6, #38bdf8);
     opacity: 0.7;
 }
-.rp-card-title {
-    font-size: 10px;
-    font-weight: 800;
-    color: #2e4455;
+.kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(244,114,182,.12); }
+.kpi-icon {
+    font-size: 22px;
+    margin-bottom: 10px;
+    display: block;
+}
+.kpi-label {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 0.13em;
-    margin-bottom: 12px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
 }
-.rp-card-title span { color: #f472b6; }
-.kpi-row { display: flex; flex-direction: column; gap: 8px; }
-.kpi-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 11px;
-    background: rgba(244,114,182,0.04);
-    border: 1px solid rgba(244,114,182,0.07);
-    border-radius: 9px;
-    transition: all 0.15s;
+.kpi-v {
+    font-size: 28px;
+    font-weight: 800;
+    color: #f472b6;
+    letter-spacing: -1px;
+    line-height: 1;
 }
-.kpi-item:hover {
-    background: rgba(244,114,182,0.09);
-    border-color: rgba(244,114,182,0.2);
+.kpi-delta {
+    font-size: 11px;
+    color: #38bdf8;
+    margin-top: 6px;
+    font-weight: 500;
 }
-.kpi-label { font-size: 11px; color: #2e4455; font-weight: 500; }
-.kpi-value { font-size: 13px; font-weight: 800; color: #f1f5f9; letter-spacing: -0.3px; }
-.kpi-delta { font-size: 9.5px; color: #f472b6; font-weight: 600; }
-.stage-bar-row { margin-bottom: 8px; }
-.stage-bar-label {
-    display: flex;
-    justify-content: space-between;
-    font-size: 10.5px;
-    color: #2e4455;
-    margin-bottom: 4px;
-}
-.stage-bar-track {
-    height: 4px;
-    background: rgba(244,114,182,0.07);
-    border-radius: 3px;
+
+/* ── Cards ────────────────────────────────────────────── */
+.sn-card {
+    position: relative;
+    background: linear-gradient(135deg, #071020, #050d1a);
+    border: 1px solid rgba(244,114,182,.1);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
     overflow: hidden;
 }
-.stage-bar-fill {
-    height: 100%;
-    border-radius: 3px;
+.sn-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
     background: linear-gradient(90deg, #f472b6, #38bdf8);
-    transition: width 0.5s ease;
+    opacity: 0.5;
 }
-.activity-item {
+.sn-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 16px;
     display: flex;
-    gap: 9px;
-    align-items: flex-start;
-    padding: 7px 0;
-    border-bottom: 1px solid rgba(244,114,182,0.06);
+    align-items: center;
+    gap: 8px;
 }
-.activity-item:last-child { border-bottom: none; }
-.activity-dot {
-    width: 6px; height: 6px;
+.sn-card-title span { color: #f472b6; }
+
+/* ── Kanban ───────────────────────────────────────────── */
+.kanban-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.kanban-col {
+    background: #050d1a;
+    border: 1px solid rgba(244,114,182,.07);
+    border-radius: 12px;
+    padding: 12px;
+    min-height: 300px;
+}
+.kanban-col-hdr {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.kanban-col-count {
+    background: rgba(244,114,182,.15);
+    color: #f472b6;
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 10px;
+}
+.deal-card {
+    background: #071020;
+    border: 1px solid rgba(244,114,182,.07);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+    transition: border-color .15s;
+}
+.deal-card:hover { border-color: rgba(244,114,182,.25); }
+.deal-co {
+    font-size: 12px;
+    font-weight: 600;
+    color: #f1f5f9;
+    margin-bottom: 3px;
+}
+.deal-val {
+    font-size: 11px;
+    color: #f472b6;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+.deal-prob-bar {
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255,255,255,.07);
+    overflow: hidden;
+    margin-top: 4px;
+}
+.deal-prob-fill-green { height: 100%; background: #22c55e; }
+.deal-prob-fill-orange { height: 100%; background: #fb923c; }
+.deal-prob-fill-pink { height: 100%; background: #f472b6; }
+
+/* ── Leads Table ──────────────────────────────────────── */
+.dtable { width: 100%; border-collapse: collapse; }
+.dtable th {
+    font-size: 10px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(244,114,182,.1);
+    text-align: left;
+}
+.dtable td {
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #cbd5e1;
+    border-bottom: 1px solid rgba(244,114,182,.05);
+}
+.dtable tr:hover td { background: rgba(244,114,182,.04); }
+.score-bar {
+    height: 4px;
+    background: rgba(255,255,255,.07);
+    border-radius: 3px;
+    overflow: hidden;
+    width: 80px;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+}
+.score-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #f472b6); border-radius: 3px; }
+.bdg {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.bdg.bg { background: rgba(244,114,182,.15); color: #f472b6; border: 1px solid rgba(244,114,182,.25); }
+.bdg.bp { background: rgba(244,63,142,.1); color: #f43f8e; border: 1px solid rgba(244,63,142,.2); }
+.bdg.bo { background: rgba(251,146,60,.1); color: #fb923c; border: 1px solid rgba(251,146,60,.2); }
+.bdg.bb { background: rgba(56,189,248,.1); color: #38bdf8; border: 1px solid rgba(56,189,248,.2); }
+.bdg.bg2 { background: rgba(34,197,94,.1); color: #22c55e; border: 1px solid rgba(34,197,94,.2); }
+
+/* ── Team Table ───────────────────────────────────────── */
+.team-tbl { width: 100%; border-collapse: collapse; }
+.team-tbl th {
+    font-size: 10px; font-weight: 700; color: #64748b;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 8px 12px; border-bottom: 1px solid rgba(244,114,182,.1);
+    text-align: left;
+}
+.team-tbl td {
+    padding: 11px 12px; font-size: 12px; color: #cbd5e1;
+    border-bottom: 1px solid rgba(244,114,182,.05);
+}
+.team-tbl tr:hover td { background: rgba(244,114,182,.03); }
+.quota-bar { height: 5px; background: rgba(255,255,255,.07); border-radius: 3px; overflow: hidden; width: 100px; }
+.quota-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #f472b6); border-radius: 3px; }
+.avatar {
+    width: 28px; height: 28px;
     border-radius: 50%;
-    background: #f472b6;
-    margin-top: 5px;
-    flex-shrink: 0;
-    box-shadow: 0 0 6px rgba(244,114,182,0.5);
+    background: linear-gradient(135deg, #f472b6, #38bdf8);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #fff;
+    margin-right: 8px; vertical-align: middle;
 }
-.activity-text { font-size: 11.5px; color: #475569; line-height: 1.5; }
-.activity-time { font-size: 10px; color: #1e3a4c; margin-top: 2px; }
+
+/* ── Integration Cards ────────────────────────────────── */
+.int-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+.int-card {
+    background: #050d1a;
+    border: 1px solid rgba(244,114,182,.08);
+    border-radius: 12px;
+    padding: 16px;
+    transition: border-color .15s;
+}
+.int-card:hover { border-color: rgba(244,114,182,.2); }
+.int-card-hdr {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.int-icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    background: rgba(244,114,182,.08);
+    flex-shrink: 0;
+}
+.int-name { font-size: 13px; font-weight: 700; color: #f1f5f9; }
+.int-desc { font-size: 11px; color: #64748b; margin-bottom: 10px; line-height: 1.5; }
+.int-status-on {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10px; font-weight: 600; color: #22c55e;
+}
+.int-status-off {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10px; font-weight: 600; color: #64748b;
+}
+.dot-on { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; }
+.dot-off { width: 6px; height: 6px; border-radius: 50%; background: #64748b; }
+
+/* ── Settings ─────────────────────────────────────────── */
+.settings-section { margin-bottom: 20px; }
+.settings-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(244,114,182,.06);
+}
+.settings-label { font-size: 13px; font-weight: 500; color: #f1f5f9; }
+.settings-desc { font-size: 11px; color: #64748b; margin-top: 2px; }
+.tog {
+    width: 40px; height: 22px;
+    border-radius: 11px;
+    display: inline-block;
+    cursor: pointer;
+    position: relative;
+    transition: background .2s;
+    flex-shrink: 0;
+}
+.tog.on { background: #f472b6; }
+.tog.off { background: #2e4455; }
+.tog::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left .2s;
+}
+.tog.on::after { left: 21px; }
+.tog.off::after { left: 3px; }
+
+/* ── AI Chat page ─────────────────────────────────────── */
+.chat-wrap {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 200px);
+    min-height: 400px;
+}
+.chat-msgs {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 12px;
+}
+.fbub {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    align-items: flex-start;
+}
+.fbub.ai .bub-body {
+    background: #071020;
+    border: 1px solid rgba(244,114,182,.12);
+    border-radius: 4px 14px 14px 14px;
+    color: #cbd5e1;
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 12px 14px;
+    max-width: 85%;
+}
+.fbub.usr {
+    flex-direction: row-reverse;
+}
+.fbub.usr .bub-body {
+    background: linear-gradient(135deg, #f472b6, #be185d);
+    border-radius: 14px 4px 14px 14px;
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 12px 14px;
+    max-width: 75%;
+}
+.bub-ava {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f472b6, #38bdf8);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(244,114,182,.08);
+    border: 1px solid rgba(244,114,182,.2);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: #f9a8d4;
+    cursor: pointer;
+    transition: all .15s;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+}
+.chip:hover {
+    background: rgba(244,114,182,.18);
+    border-color: rgba(244,114,182,.4);
+    color: #fff;
+}
+
+/* ── Copy button / sources ───────────────────────────── */
+.copy-btn {
+    background: rgba(244,114,182,.08);
+    border: 1px solid rgba(244,114,182,.2);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: #f9a8d4;
+    cursor: pointer;
+    transition: all .15s;
+    font-family: 'Inter', sans-serif;
+}
+.copy-btn:hover { background: rgba(244,114,182,.18); }
+.src-pill {
+    display: inline-block;
+    background: rgba(56,189,248,.08);
+    border: 1px solid rgba(56,189,248,.2);
+    border-radius: 12px;
+    padding: 2px 10px;
+    font-size: 10px;
+    color: #38bdf8;
+    margin-right: 5px;
+    margin-top: 5px;
+}
+.source-wrap { margin-top: 8px; }
+
+/* ── FAB ──────────────────────────────────────────────── */
+#fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f472b6, #be185d);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 6px 24px rgba(244,114,182,.4);
+    z-index: 9999;
+    transition: transform .2s, box-shadow .2s;
+}
+#fab:hover {
+    transform: scale(1.08);
+    box-shadow: 0 8px 32px rgba(244,114,182,.55);
+}
+
+/* ── Streamlit tweaks ─────────────────────────────────── */
+div[data-testid="stChatInput"] textarea,
+div[data-testid="stChatInput"] > div,
+div[data-testid="stChatInput"] {
+    background: #071020 !important;
+    border: 1px solid rgba(244,114,182,.2) !important;
+    border-radius: 12px !important;
+    color: #f1f5f9 !important;
+}
+div[data-testid="stChatMessage"] {
+    background: transparent !important;
+}
+.stButton button {
+    background: rgba(244,114,182,.1) !important;
+    border: 1px solid rgba(244,114,182,.2) !important;
+    color: #f9a8d4 !important;
+    border-radius: 8px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-weight: 500 !important;
+    transition: all .15s !important;
+}
+.stButton button:hover {
+    background: rgba(244,114,182,.2) !important;
+    border-color: rgba(244,114,182,.4) !important;
+    color: #fff !important;
+}
+.stTabs [data-baseweb="tab-list"] {
+    background: transparent !important;
+    border-bottom: 1px solid rgba(244,114,182,.1) !important;
+    gap: 0;
+}
+.stTabs [data-baseweb="tab"] {
+    background: transparent !important;
+    color: #64748b !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    padding: 10px 20px !important;
+    border-bottom: 2px solid transparent !important;
+}
+.stTabs [aria-selected="true"] {
+    color: #f472b6 !important;
+    border-bottom: 2px solid #f472b6 !important;
+}
+.stTabs [data-baseweb="tab-panel"] {
+    padding-top: 20px !important;
+}
+.stPlotlyChart { border-radius: 12px; overflow: hidden; }
+div[data-testid="metric-container"] {
+    background: linear-gradient(135deg, #071020, #050d1a) !important;
+    border: 1px solid rgba(244,114,182,.1) !important;
+    border-radius: 12px !important;
+    padding: 14px !important;
+}
+div[data-testid="metric-container"] label {
+    color: #64748b !important;
+    font-size: 11px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.08em !important;
+}
+div[data-testid="metric-container"] [data-testid="stMetricValue"] {
+    color: #f472b6 !important;
+    font-size: 24px !important;
+    font-weight: 800 !important;
+}
+/* Sidebar radio hidden */
+div[data-testid="stSidebar"] .stRadio { display: none; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -672,7 +737,6 @@ def get_count(table_name: str) -> int:
 # METRICS
 # ═══════════════════════════════════════════════════════════════════════════════
 def get_pipeline_value() -> float:
-    # Pipeline value = open deals only — won/lost are closed and don't belong here.
     deals_df = read_query("SELECT * FROM deals WHERE stage = 'open'")
     if deals_df.empty:
         return 0.0
@@ -687,71 +751,76 @@ def get_closed_deals_value_and_count():
         return 0.0, 0
     return float(df["value"].fillna(0).sum()), len(df)
 
-total_leads    = get_count("leads")
-total_deals    = get_count("deals")
+total_leads      = get_count("leads")
+total_deals      = get_count("deals")
 total_revenue, closed_deals = get_closed_deals_value_and_count()
-pipeline_val   = get_pipeline_value()
-conversion_rate = (closed_deals / total_deals * 100) if total_deals > 0 else 24.5
-active_reps    = 8
-mrr            = total_revenue * 0.15
-avg_deal_size  = (pipeline_val / total_deals) if total_deals > 0 else 0.0
+pipeline_val     = get_pipeline_value()
+conversion_rate  = (closed_deals / total_deals * 100) if total_deals > 0 else 24.5
+active_reps      = 8
+mrr              = total_revenue * 0.15
+avg_deal_size    = (pipeline_val / total_deals) if total_deals > 0 else 0.0
 quota_attainment = 84.2
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SESSION STATE
+# ═══════════════════════════════════════════════════════════════════════════════
+if "page" not in st.session_state:
+    st.session_state.page = "Dashboard"
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "active_agent" not in st.session_state:
+    st.session_state.active_agent = "Manager Agent"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # SIDEBAR
 # ═══════════════════════════════════════════════════════════════════════════════
+NAV_ITEMS = [
+    ("Dashboard",        "📊"),
+    ("AI Assistant",     "🤖"),
+    ("Sales Pipeline",   "📈"),
+    ("Leads & Contacts", "👤"),
+    ("Analytics",        "📉"),
+    ("Team",             "👥"),
+    ("Integrations",     "🔌"),
+    ("Settings",         "⚙️"),
+]
+
 with st.sidebar:
-    st.markdown("""
-    <div class="sb-brand">
-        <span class="logo-text">⚡ SalesNova</span>
-        <span class="tagline">AI-Powered CRM Platform</span>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        '<div class="sb-logo">'
+        '<div class="sb-logo-title">⚡ SalesNova</div>'
+        '<div class="sb-logo-sub">AI-Powered CRM Platform</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="sb-section">Navigation</div>', unsafe_allow_html=True)
 
-    st.markdown('<span class="sb-section-label">Navigation</span>', unsafe_allow_html=True)
+    for label, icon in NAV_ITEMS:
+        active_cls = "active" if st.session_state.page == label else ""
+        if st.button(
+            f"{icon}  {label}",
+            key=f"nav_{label}",
+            use_container_width=True,
+        ):
+            st.session_state.page = label
+            st.rerun()
 
-    menu_selection = st.radio(
-        "nav",
-        [
-            "📊  Dashboard",
-            "📈  Sales Pipeline",
-            "👤  Leads & Contacts",
-            "📉  Analytics & Reports",
-            "⚙️  Settings",
-            "👥  Team / Users",
-            "🔌  Integrations",
-        ],
-        label_visibility="collapsed",
+    current_agent = st.session_state.active_agent
+    st.markdown(
+        f'<div class="sb-footer">'
+        f'<div class="sb-status"><div class="sb-status-dot"></div> Nova AI · Online</div>'
+        f'<div class="sb-agent-pill">Routing to<div class="sb-agent-name">{current_agent}</div></div>'
+        f'</div>',
+        unsafe_allow_html=True,
     )
 
-    st.markdown("<hr>", unsafe_allow_html=True)
-    st.markdown('<span class="sb-section-label">Active Agent</span>', unsafe_allow_html=True)
-
-    current_agent = st.session_state.get("active_agent", "Manager Agent")
-    st.markdown(f"""
-    <div class="agent-pill">
-        <div class="pulse-dot"></div>
-        <div class="agent-info">
-            <div class="lbl">Routing to</div>
-            <div class="name">{current_agent}</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("<hr>", unsafe_allow_html=True)
-
-    with st.expander("📊 Quick Stats", expanded=False):
-        st.metric("Total Leads", f"{total_leads:,}")
-        st.metric("Active Deals", f"{total_deals:,}")
-        st.metric("Pipeline Value", f"${pipeline_val/1_000_000:.1f}M")
-
     st.markdown("<br>", unsafe_allow_html=True)
-    if st.button("🔄 Refresh System Data", use_container_width=True):
+    if st.button("🔄 Refresh Data", use_container_width=True, key="refresh_btn"):
         st.cache_resource.clear()
         st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# AGENT LOGIC  (core logic preserved exactly)
+# AGENT LOGIC
 # ═══════════════════════════════════════════════════════════════════════════════
 def detect_agent(user_input: str) -> str:
     t = user_input.lower()
@@ -1061,6 +1130,7 @@ def handle_direct_db(user_message: str) -> str:
 
     return "Please specify what to show — last deal, lowest/highest deal, deal ID, lead ID, or 'activities'/'tasks' after viewing a lead."
 
+
 def run_manager_agent(user_message: str) -> dict:
     msg_type = classify_message(user_message)
     if msg_type in NON_CRM_RESPONSES:
@@ -1102,19 +1172,14 @@ Response rules:
 # ═══════════════════════════════════════════════════════════════════════════════
 def render_copy_button(text: str, key: str) -> None:
     safe = text.replace("\\", "\\\\").replace("`", "\\`").replace("$", "\\$").replace('"', '\\"')
-    st.markdown(f"""
-    <div style="display:flex; justify-content:flex-end; margin-top:5px;">
-        <button class="copy-btn" id="cpb_{key}"
-            onclick="navigator.clipboard.writeText(`{safe}`).then(()=>{{
-                var b=document.getElementById('cpb_{key}');
-                var orig=b.textContent;
-                b.textContent='✓ Copied';
-                b.style.color='#10B981';
-                b.style.borderColor='rgba(16,185,129,0.4)';
-                setTimeout(()=>{{b.textContent=orig;b.style.color='';b.style.borderColor='';}},2000);
-            }})">📋 Copy</button>
-    </div>
-    """, unsafe_allow_html=True)
+    html = (
+        '<div style="display:flex;justify-content:flex-end;margin-top:5px;">'
+        '<button class="copy-btn" id="cpb_' + key + '" onclick="navigator.clipboard.writeText(`' + safe + '`).then(()=>{'
+        'var b=document.getElementById(\'cpb_' + key + '\');var orig=b.textContent;b.textContent=\'✓ Copied\';'
+        'b.style.color=\'#10B981\';setTimeout(()=>{b.textContent=orig;b.style.color=\'\';},2000);})">📋 Copy</button>'
+        '</div>'
+    )
+    st.markdown(html, unsafe_allow_html=True)
 
 def render_sources(sources: list[str]) -> None:
     if not sources:
@@ -1128,392 +1193,599 @@ def word_stream(text: str):
         time.sleep(0.020)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# APP HEADER
+# PAGE: DASHBOARD
 # ═══════════════════════════════════════════════════════════════════════════════
-now_str = datetime.now().strftime("%a, %b %d · %H:%M")
-st.markdown(f"""
-<div class="app-header">
-    <div>
-        <div class="title">⚡ SalesNova Command Center</div>
-        <div class="sub">Agentic RAG Framework · GPT-4o-mini · FAISS Knowledge Base · {total_leads:,} Leads · {total_deals:,} Deals</div>
-    </div>
-    <div class="live-badge">
-        <div class="live-dot"></div>
-        Live &nbsp;·&nbsp; {now_str}
-    </div>
-</div>
-""", unsafe_allow_html=True)
+def page_dashboard():
+    import plotly.graph_objects as go
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SPLIT-SCREEN LAYOUT — Left: AI Chat Hub  |  Right: Context Panel
-# ═══════════════════════════════════════════════════════════════════════════════
-col_left, col_right = st.columns([3, 1.4], gap="medium")
+    now_str = datetime.now().strftime("%a, %b %d · %H:%M")
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">📊 Dashboard</div>'
+        '<div class="page-hdr-sub">Welcome back — here\'s your sales overview</div></div>'
+        f'<div class="live-badge"><div class="live-dot"></div> Live · {now_str}</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
-# ── RIGHT PANEL — context switches by nav ──────────────────────────────────────
-with col_right:
-    st.markdown('<div class="right-panel">', unsafe_allow_html=True)
+    # KPI Cards
+    kpi_data = [
+        ("💰", "Total Revenue",     f"${total_revenue/1_000_000:.1f}M",    "+12.4% MoM"),
+        ("📈", "Pipeline Value",    f"${pipeline_val/1_000_000:.1f}M",      "+8.2%"),
+        ("👤", "Total Leads",       f"{total_leads:,}",                     "+34 this week"),
+        ("🤝", "Deals Closed",      f"{closed_deals:,}",                    "+4 this week"),
+        ("💹", "MRR",               f"${mrr/1_000:.0f}K",                   "+15.3%"),
+        ("📊", "Conversion Rate",   f"{conversion_rate:.1f}%",              "+2.1%"),
+        ("💼", "Avg Deal Size",     f"${avg_deal_size:,.0f}",               "Active deals"),
+        ("🎯", "Quota Attainment",  f"{quota_attainment}%",                 "Target: 90%"),
+    ]
 
-    if menu_selection == "📊  Dashboard":
-        # KPI snapshot card
-        st.markdown(f"""
-        <div class="rp-card">
-            <div class="rp-card-title"><span>📊</span> Key Metrics</div>
-            <div class="kpi-row">
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">Total Revenue</div>
-                        <div class="kpi-delta">+12.4% MoM</div>
-                    </div>
-                    <div class="kpi-value">${total_revenue/1_000_000:.1f}M</div>
-                </div>
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">Deals Closed</div>
-                        <div class="kpi-delta">+4 this week</div>
-                    </div>
-                    <div class="kpi-value">{closed_deals:,}</div>
-                </div>
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">Pipeline Leads</div>
-                        <div class="kpi-delta">Active</div>
-                    </div>
-                    <div class="kpi-value">{total_leads:,}</div>
-                </div>
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">Conversion Rate</div>
-                        <div class="kpi-delta">+2.1%</div>
-                    </div>
-                    <div class="kpi-value">{conversion_rate:.1f}%</div>
-                </div>
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">MRR</div>
-                        <div class="kpi-delta">Monthly</div>
-                    </div>
-                    <div class="kpi-value">${mrr/1_000:.0f}K</div>
-                </div>
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">Quota Attainment</div>
-                        <div class="kpi-delta">Target: 90%</div>
-                    </div>
-                    <div class="kpi-value">{quota_attainment}%</div>
-                </div>
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">Avg. Deal Size</div>
-                        <div class="kpi-delta">Active deals</div>
-                    </div>
-                    <div class="kpi-value">${avg_deal_size:,.0f}</div>
-                </div>
-                <div class="kpi-item">
-                    <div>
-                        <div class="kpi-label">Active Reps</div>
-                        <div class="kpi-delta">Fully Ramped</div>
-                    </div>
-                    <div class="kpi-value">{active_reps}</div>
-                </div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+    html = '<div class="kpi-grid">'
+    for icon, label, val, delta in kpi_data:
+        html += (
+            f'<div class="kpi">'
+            f'<span class="kpi-icon">{icon}</span>'
+            f'<div class="kpi-label">{label}</div>'
+            f'<div class="kpi-v">{val}</div>'
+            f'<div class="kpi-delta">{delta}</div>'
+            f'</div>'
+        )
+    html += '</div>'
+    st.markdown(html, unsafe_allow_html=True)
 
-        # Pipeline breakdown
-        stage_df = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC LIMIT 5")
+    # Charts row
+    col1, col2 = st.columns(2, gap="medium")
+
+    with col1:
+        st.markdown('<div class="sn-card"><div class="sn-card-title"><span>📈</span> Revenue Trend</div>', unsafe_allow_html=True)
+        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        base = total_revenue / 12 if total_revenue > 0 else 45000
+        revenue_vals = [base * (0.7 + 0.05 * i + 0.05 * (i % 3 == 0)) for i in range(12)]
+        target_vals  = [base * 1.1] * 12
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(
+            x=months, y=revenue_vals, name="Revenue",
+            line=dict(color="#38bdf8", width=2.5),
+            fill="tozeroy", fillcolor="rgba(56,189,248,.08)",
+            mode="lines+markers", marker=dict(size=5, color="#38bdf8"),
+        ))
+        fig.add_trace(go.Scatter(
+            x=months, y=target_vals, name="Target",
+            line=dict(color="#f472b6", width=1.5, dash="dash"),
+            mode="lines",
+        ))
+        fig.update_layout(
+            paper_bgcolor="transparent", plot_bgcolor="transparent",
+            font=dict(color="#64748b", family="Inter", size=11),
+            legend=dict(bgcolor="transparent", font=dict(color="#64748b")),
+            margin=dict(l=0, r=0, t=10, b=0),
+            height=220,
+            xaxis=dict(showgrid=False, color="#2e4455"),
+            yaxis=dict(showgrid=True, gridcolor="rgba(244,114,182,.06)", color="#2e4455"),
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with col2:
+        st.markdown('<div class="sn-card"><div class="sn-card-title"><span>📊</span> Pipeline by Stage</div>', unsafe_allow_html=True)
+        stage_df = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC LIMIT 6")
         if not stage_df.empty:
-            total_c = stage_df["count"].sum()
-            bars_html = ""
-            for _, row in stage_df.iterrows():
-                pct = int(row["count"] / total_c * 100) if total_c > 0 else 0
-                bars_html += (
-                    f'<div class="stage-bar-row">'
-                    f'<div class="stage-bar-label"><span>{row["stage"]}</span><span>{row["count"]:,} ({pct}%)</span></div>'
-                    f'<div class="stage-bar-track"><div class="stage-bar-fill" style="width:{pct}%"></div></div>'
-                    f'</div>'
-                )
-            st.markdown(
-                f'<div class="rp-card"><div class="rp-card-title"><span>📈</span> Pipeline by Stage</div>{bars_html}</div>',
-                unsafe_allow_html=True,
+            stages  = stage_df["stage"].tolist()
+            counts  = stage_df["count"].tolist()
+            colors  = ["#1e3a5f", "#1e4a6e", "#1a5c82", "#156ea0", "#0e7bbf", "#f472b6"][:len(stages)]
+            fig2 = go.Figure(go.Bar(
+                y=stages, x=counts, orientation="h",
+                marker=dict(color=colors, line=dict(width=0)),
+                text=counts, textposition="outside",
+                textfont=dict(color="#64748b", size=11),
+            ))
+            fig2.update_layout(
+                paper_bgcolor="transparent", plot_bgcolor="transparent",
+                font=dict(color="#64748b", family="Inter", size=11),
+                margin=dict(l=0, r=30, t=10, b=0),
+                height=220,
+                xaxis=dict(showgrid=True, gridcolor="rgba(244,114,182,.06)", color="#2e4455"),
+                yaxis=dict(showgrid=False, color="#64748b"),
             )
+            st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No deal data available.")
+        st.markdown('</div>', unsafe_allow_html=True)
 
-    elif menu_selection == "📈  Sales Pipeline":
-        deals_df = read_query("""
-            SELECT d.id, c.name AS company, d.value, d.stage, d.expected_close_date
-            FROM deals d
-            JOIN leads l ON d.lead_id = l.id
-            JOIN companies c ON l.company_id = c.id
-            ORDER BY d.value DESC
-            LIMIT 8
-        """)
-        if not deals_df.empty:
-            rows_html = ""
-            for _, row in deals_df.iterrows():
-                rows_html += (
-                    f'<div class="kpi-item" style="flex-direction:column;align-items:flex-start;gap:3px;">'
-                    f'<div class="kpi-label">{row["company"]}</div>'
-                    f'<div style="display:flex;justify-content:space-between;width:100%;align-items:center;">'
-                    f'<span class="kpi-value" style="font-size:12px;">${float(row["value"]):,.0f}</span>'
-                    f'<span class="sec-tag" style="font-size:9px;">{row["stage"]}</span>'
-                    f'</div></div>'
-                )
-            st.markdown(
-                f'<div class="rp-card"><div class="rp-card-title"><span>📈</span> Top Deals</div><div class="kpi-row">{rows_html}</div></div>',
-                unsafe_allow_html=True,
+    # Recent activity
+    st.markdown('<div class="sn-card"><div class="sn-card-title"><span>⚡</span> Recent Activity</div>', unsafe_allow_html=True)
+    acts_df = read_query("""
+        SELECT activities.activity_type, activities.note, activities.created_at,
+               contacts.name AS contact_name
+        FROM activities
+        JOIN leads ON activities.lead_id = leads.id
+        JOIN contacts ON leads.contact_id = contacts.id
+        ORDER BY activities.created_at DESC LIMIT 6
+    """)
+    if not acts_df.empty:
+        act_html = ""
+        for _, r in acts_df.iterrows():
+            act_html += (
+                f'<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(244,114,182,.05);">'
+                f'<div style="width:7px;height:7px;border-radius:50%;background:#f472b6;box-shadow:0 0 6px rgba(244,114,182,.5);margin-top:5px;flex-shrink:0;"></div>'
+                f'<div><div style="font-size:12px;color:#cbd5e1;">{r["activity_type"]} · <b style=\'color:#f9a8d4\'>{r["contact_name"]}</b> — {r["note"]}</div>'
+                f'<div style="font-size:10px;color:#2e4455;margin-top:2px;">{str(r["created_at"])[:16]}</div></div>'
+                f'</div>'
             )
-
-    elif menu_selection == "👤  Leads & Contacts":
-        leads_df = read_query("""
-            SELECT con.name AS contact, comp.name AS company, l.status
-            FROM leads l
-            JOIN contacts con ON l.contact_id = con.id
-            JOIN companies comp ON l.company_id = comp.id
-            LIMIT 8
-        """)
-        if not leads_df.empty:
-            rows_html = ""
-            for _, row in leads_df.iterrows():
-                rows_html += (
-                    f'<div class="activity-item">'
-                    f'<div class="activity-dot"></div>'
-                    f'<div><div class="activity-text">{row["contact"]}</div>'
-                    f'<div class="activity-time">{row["company"]} · {row["status"]}</div></div>'
-                    f'</div>'
-                )
-            st.markdown(
-                f'<div class="rp-card"><div class="rp-card-title"><span>👤</span> Recent Leads</div>{rows_html}</div>',
-                unsafe_allow_html=True,
-            )
-
-    elif menu_selection == "📉  Analytics & Reports":
-        st.markdown(f"""
-        <div class="rp-card">
-            <div class="rp-card-title"><span>📉</span> Analytics Snapshot</div>
-            <div class="kpi-row">
-                <div class="kpi-item">
-                    <div class="kpi-label">Total Deals</div>
-                    <div class="kpi-value">{total_deals:,}</div>
-                </div>
-                <div class="kpi-item">
-                    <div class="kpi-label">Pipeline Value</div>
-                    <div class="kpi-value">${pipeline_val/1_000_000:.1f}M</div>
-                </div>
-                <div class="kpi-item">
-                    <div class="kpi-label">Win Rate</div>
-                    <div class="kpi-value">{conversion_rate:.1f}%</div>
-                </div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-        sg = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC LIMIT 5")
-        if not sg.empty:
-            st.bar_chart(sg.set_index("stage")["count"], color="#00B4D8")
-
+        st.markdown(act_html, unsafe_allow_html=True)
     else:
-        page_name = menu_selection.split("  ", 1)[-1]
-        st.markdown(f"""
-        <div class="rp-card" style="text-align:center; padding:28px 18px;">
-            <div style="font-size:28px; margin-bottom:10px;">🚧</div>
-            <div class="rp-card-title" style="justify-content:center;">{page_name}</div>
-            <div style="color:#1E293B; font-size:12px; line-height:1.6;">Under construction.<br>Use the AI assistant to explore.</div>
-        </div>
-        """, unsafe_allow_html=True)
-
+        st.info("No recent activity.")
     st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# LEFT PANEL — AI CHAT HUB
+# PAGE: AI ASSISTANT
 # ═══════════════════════════════════════════════════════════════════════════════
-with col_left:
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
+def page_ai():
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">🤖 AI Assistant</div>'
+        '<div class="page-hdr-sub">Powered by GPT-4o-mini · Agentic RAG · FAISS Knowledge Base</div></div>'
+        f'<div class="live-badge"><div class="live-dot"></div> {st.session_state.active_agent}</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
-    current_agent_display = st.session_state.get("active_agent", "Manager Agent")
-
-    # ── Top bar ────────────────────────────────────────────────────────────────
-    st.markdown(f"""
-    <div class="chat-hero-wrap">
-        <div class="chat-top-bar">
-            <div class="ct-title">
-                <div class="gd"></div>
-                💬 &nbsp;SalesNova AI Hub
-            </div>
-            <div style="display:flex; align-items:center; gap:9px;">
-                <span style="font-size:11px; color:#334155; text-transform:uppercase; letter-spacing:.08em;">Agent</span>
-                <span class="chat-agent-badge">{current_agent_display}</span>
-            </div>
-        </div>
-        <div class="chat-body">
-    """, unsafe_allow_html=True)
-
-    # ── Quick actions ──────────────────────────────────────────────────────────
-    QUICK_ACTIONS = [
+    # Quick action chips
+    quick_actions = [
         ("📊", "Pipeline summary"),
-        ("🏆", "Show highest deal"),
-        ("📋", "Show last deal"),
-        ("✉️", "Draft follow-up email"),
-        ("🎯", "Qualify a lead"),
-        ("📈", "Revenue report"),
+        ("👤", "Show recent leads"),
+        ("💼", "Highest value deal"),
+        ("📧", "Draft follow-up email"),
+        ("📈", "Qualification tips"),
+        ("🎯", "Coaching advice"),
     ]
-    qa_cols = st.columns(len(QUICK_ACTIONS))
-    for i, (icon, label) in enumerate(QUICK_ACTIONS):
-        if qa_cols[i].button(f"{icon} {label}", key=f"qa_{i}", use_container_width=True):
-            st.session_state["_pending_input"] = label
+    chips_html = '<div class="chips">'
+    for icon, label in quick_actions:
+        chips_html += f'<button class="chip" onclick="parent.postMessage({{type:\'streamlit:setComponentValue\', value:\'{label}\'}}, \'*\')">{icon} {label}</button>'
+    chips_html += '</div>'
+    st.markdown(chips_html, unsafe_allow_html=True)
 
-    st.markdown("<hr>", unsafe_allow_html=True)
+    # Chat history
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
 
-    # ── Message history ────────────────────────────────────────────────────────
-    chat_container = st.container(height=390)
-    with chat_container:
-        if not st.session_state.messages:
-            st.markdown("""
-            <div class="empty-chat">
-                <div class="icon">⚡</div>
-                <div class="title">SalesNova AI is ready</div>
-                <div class="hint">Ask about leads, deals, pipeline analytics, or tap a quick action above.</div>
-            </div>
-            """, unsafe_allow_html=True)
-        else:
-            for i, msg in enumerate(st.session_state.messages):
-                with st.chat_message(msg["role"]):
-                    st.markdown(msg["content"])
-                    ts = msg.get("timestamp", "")
-                    if msg["role"] == "assistant":
-                        srcs = msg.get("sources", [])
-                        render_sources(srcs)
-                        st.markdown(f"""
-                        <div class="msg-meta-row">
-                            <span class="msg-time">🕒 {ts}</span>
-                        </div>
-                        """, unsafe_allow_html=True)
-                        render_copy_button(msg["content"], f"h_{i}")
-                    else:
-                        st.markdown(f'<div style="text-align:right;"><span class="msg-time">🕒 {ts}</span></div>', unsafe_allow_html=True)
-
-    # ── Chat input ─────────────────────────────────────────────────────────────
-    user_input = st.chat_input("Ask SalesNova about leads, deals, pipeline, or get sales insights…")
-
-if st.session_state.get("_pending_input"):
-    user_input = st.session_state.pop("_pending_input")
-
-if user_input:
-    now_ts = datetime.now().strftime("%H:%M")
-
-    st.session_state.messages.append({
-        "role": "user",
-        "content": user_input,
-        "timestamp": now_ts,
-    })
-
-    with chat_container:
+    # Input
+    if prompt := st.chat_input("Ask anything about your CRM…"):
+        st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
-            st.markdown(user_input)
-            st.markdown(f'<div style="text-align:right;"><span class="msg-time">🕒 {now_ts}</span></div>', unsafe_allow_html=True)
+            st.markdown(prompt)
+
+        msg_type = classify_message(prompt)
 
         with st.chat_message("assistant"):
-            typing_ph = st.empty()
-            typing_ph.markdown(
-                '<div class="typing-wrap"><div class="td"></div><div class="td"></div><div class="td"></div></div>',
-                unsafe_allow_html=True,
-            )
-
-            msg_type = classify_message(user_input)
-            sources: list[str] = []
-            if msg_type == "direct_db":
-                response_text = handle_direct_db(user_input)
-
-            elif msg_type == "delete":
-                _m = user_input.lower()
-                if "last" in _m and "deal" in _m:
-                    df = read_query("SELECT id, value, stage FROM deals ORDER BY id DESC LIMIT 1")
-                    if not df.empty:
-                        r = df.iloc[0]
-                        st.session_state["pending_action"] = {"type": "delete_deal", "deal_id": int(r["id"])}
-                        response_text = (f"⚠️ You are about to delete **Deal ID {r['id']}** "
-                                         f"(Value: ${float(r['value']):,.0f}, Stage: {r['stage']}).\n\n"
-                                         "Type **confirm** to proceed or **cancel** to stop.")
-                    else:
-                        response_text = "No deals found to delete."
-                else:
-                    response_text = handle_delete(user_input)
-
-            elif msg_type == "cancel":
-                if st.session_state.get("pending_write"):
-                    st.session_state["pending_write"] = None
-                    response_text = "🚫 CRM update cancelled. Nothing was written to the database."
-                elif st.session_state.get("pending_action"):
-                    st.session_state["pending_action"] = None
-                    response_text = "🚫 Action cancelled. Nothing was changed."
-                else:
-                    response_text = "There is nothing pending to cancel."
+            if msg_type == "cancel":
+                st.session_state["pending_write"] = None
+                st.session_state["pending_action"] = None
+                response = "Cancelled. What else can I help you with?"
+                st.markdown(response)
 
             elif msg_type == "confirm":
-                from app.agents.graph import commit_agent
-                pending_write = st.session_state.get("pending_write")
-                if pending_write:
-                    agent_result = commit_agent(pending_write)
-                    st.session_state["pending_write"] = None
-                    response_text = format_agent_result(agent_result)
-                else:
-                    response_text = handle_confirm(user_input)
+                response = handle_confirm(prompt)
+                st.markdown(response)
 
-            elif msg_type == "write":
-                if st.session_state.get("pending_write"):
-                    response_text = ("⚠️ There is already a pending CRM update.\n\n"
-                                     "Please type **confirm** to save it, or **cancel** to stop.")
-                else:
-                    from app.agents.graph import prepare_agent, describe_pending_action
-                    prepared_state = prepare_agent(user_input)
-                    validation = prepared_state.get("validation")
-                    result = prepared_state.get("result") or {}
-                    if validation and not validation["valid"]:
-                        errors = "\n".join(f"- {e}" for e in validation["errors"])
-                        response_text = f"⚠️ **Validation failed:**\n\n{errors}"
-                    elif result.get("status") == "clarification_needed":
-                        response_text = f"🤔 **Clarification needed.**\n\n{result.get('message', '')}"
-                    else:
-                        st.session_state["pending_write"] = prepared_state
-                        preview = describe_pending_action(prepared_state)
-                        response_text = (f"📝 **I'm about to:**\n\n{preview}\n\n"
-                                         "Type **confirm** to save it, or **cancel** to stop.")
+            elif msg_type == "delete":
+                response = handle_delete(prompt)
+                st.markdown(response)
 
-            elif msg_type in ("greeting", "smalltalk", "offtopic"):
-                response_text = NON_CRM_RESPONSES.get(msg_type, NON_CRM_RESPONSES["offtopic"])
+            elif msg_type == "direct_db":
+                response = handle_direct_db(prompt)
+                st.markdown(response)
 
             else:
-                result        = run_manager_agent(user_input)
-                response_text = result["response"]
-                sources       = result.get("sources", [])
+                result = run_manager_agent(prompt)
+                response = result["response"]
+                sources  = result.get("sources", [])
+                st.write_stream(word_stream(response))
+                render_copy_button(response, key=f"msg_{len(st.session_state.messages)}")
+                render_sources(sources)
 
-            typing_ph.empty()
-            st.write_stream(word_stream(response_text))
-
-            resp_ts = datetime.now().strftime("%H:%M")
-            render_sources(sources)
-            st.markdown(f"""
-            <div class="msg-meta-row">
-                <span class="msg-time">🕒 {resp_ts}</span>
-            </div>
-            """, unsafe_allow_html=True)
-            render_copy_button(response_text, f"new_{len(st.session_state.messages)}")
-
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": response_text,
-            "timestamp": resp_ts,
-            "sources": sources,
-        })
+        st.session_state.messages.append({"role": "assistant", "content": response})
         st.rerun()
 
-    # ── Utility bar ────────────────────────────────────────────────────────────
-    st.markdown("<hr>", unsafe_allow_html=True)
-    u1, u2, u3, _spacer, u4 = st.columns([1, 1, 1, 4, 1])
-    u1.button("🎙️ Voice",  help="Voice input (coming soon)",       use_container_width=True)
-    u2.button("📎 Attach",  help="Attach CSV / data (coming soon)", use_container_width=True)
-    u3.button("📤 Export",  help="Export chat history",            use_container_width=True)
-    if u4.button("🗑️ Clear", help="Clear chat history",            use_container_width=True):
-        st.session_state.messages = []
-        st.session_state["active_agent"] = "Manager Agent"
-        st.rerun()
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAGE: SALES PIPELINE (Kanban)
+# ═══════════════════════════════════════════════════════════════════════════════
+def page_pipeline():
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">📈 Sales Pipeline</div>'
+        '<div class="page-hdr-sub">Kanban view of all active deals</div></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
-    st.markdown("</div></div>", unsafe_allow_html=True)
+    deals_df = read_query("""
+        SELECT deals.id, deals.value, deals.stage, deals.expected_close_date,
+               companies.name AS company_name,
+               contacts.name AS contact_name
+        FROM deals
+        JOIN leads ON deals.lead_id = leads.id
+        JOIN companies ON leads.company_id = companies.id
+        JOIN contacts ON leads.contact_id = contacts.id
+        ORDER BY deals.value DESC
+    """)
+
+    stages = ["Prospecting", "Qualification", "Proposal", "Negotiation", "Closed Won"]
+    stage_map: dict[str, list] = {s: [] for s in stages}
+
+    if not deals_df.empty:
+        for _, row in deals_df.iterrows():
+            stage = str(row.get("stage", "Prospecting"))
+            if stage not in stage_map:
+                stage = "Prospecting"
+            stage_map[stage].append(row)
+
+    cols = st.columns(5, gap="small")
+    for i, (stage, col) in enumerate(zip(stages, cols)):
+        with col:
+            count = len(stage_map[stage])
+            st.markdown(
+                f'<div class="kanban-col">'
+                f'<div class="kanban-col-hdr">{stage}<span class="kanban-col-count">{count}</span></div>',
+                unsafe_allow_html=True,
+            )
+            if count == 0:
+                st.markdown('<div style="font-size:11px;color:#2e4455;text-align:center;padding:20px 0;">No deals</div>', unsafe_allow_html=True)
+            else:
+                for row in stage_map[stage][:8]:
+                    val = float(row.get("value", 0))
+                    prob = min(100, max(0, (i + 1) * 20))
+                    fill_cls = "deal-prob-fill-green" if prob > 60 else ("deal-prob-fill-orange" if prob > 30 else "deal-prob-fill-pink")
+                    st.markdown(
+                        f'<div class="deal-card">'
+                        f'<div class="deal-co">{row["company_name"]}</div>'
+                        f'<div class="deal-val">${val:,.0f}</div>'
+                        f'<div style="font-size:10px;color:#2e4455;">{str(row.get("expected_close_date",""))[:10] or "—"}</div>'
+                        f'<div class="deal-prob-bar"><div class="{fill_cls}" style="width:{prob}%"></div></div>'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+            st.markdown('</div>', unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAGE: LEADS & CONTACTS
+# ═══════════════════════════════════════════════════════════════════════════════
+def page_leads():
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">👤 Leads & Contacts</div>'
+        '<div class="page-hdr-sub">All leads with AI qualification scores</div></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    leads_df = read_query("""
+        SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+               contacts.name AS contact_name, contacts.email,
+               companies.name AS company_name
+        FROM leads
+        JOIN contacts ON leads.contact_id = contacts.id
+        JOIN companies ON leads.company_id = companies.id
+        ORDER BY leads.id DESC LIMIT 50
+    """)
+
+    if leads_df.empty:
+        st.info("No leads found.")
+        return
+
+    status_badge = {
+        "hot":      "bdg bg",
+        "warm":     "bdg bp",
+        "cold":     "bdg bb",
+        "nurturing":"bdg bo",
+        "new":      "bdg bg2",
+    }
+
+    tbl = (
+        '<div class="sn-card" style="padding:0;overflow:hidden;">'
+        '<table class="dtable">'
+        '<thead><tr>'
+        '<th>Contact</th><th>Company</th><th>Status</th>'
+        '<th>AI Score</th><th>Source</th><th>Owner</th>'
+        '</tr></thead><tbody>'
+    )
+    for _, r in leads_df.iterrows():
+        score = hash(str(r["id"])) % 40 + 60
+        score = min(99, max(40, score))
+        st_val = str(r.get("status", "new")).lower()
+        badge_cls = status_badge.get(st_val, "bdg bb")
+        tbl += (
+            f'<tr>'
+            f'<td><b style="color:#f1f5f9">{r["contact_name"]}</b><br>'
+            f'<span style="color:#64748b;font-size:10px">{r.get("email","")}</span></td>'
+            f'<td>{r["company_name"]}</td>'
+            f'<td><span class="{badge_cls}">{r.get("status","new").title()}</span></td>'
+            f'<td><div class="score-bar"><div class="score-fill" style="width:{score}%"></div></div>'
+            f'<span style="font-size:11px;color:#f472b6;font-weight:700">{score}</span></td>'
+            f'<td style="color:#64748b">{r.get("source","—")}</td>'
+            f'<td style="color:#64748b">{r.get("owner","—")}</td>'
+            f'</tr>'
+        )
+    tbl += '</tbody></table></div>'
+    st.markdown(tbl, unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAGE: ANALYTICS
+# ═══════════════════════════════════════════════════════════════════════════════
+def page_analytics():
+    import plotly.graph_objects as go
+
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">📉 Analytics & Reports</div>'
+        '<div class="page-hdr-sub">Revenue, pipeline funnel, win-loss analysis</div></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    tab1, tab2, tab3 = st.tabs(["Revenue", "Pipeline Funnel", "Win / Loss"])
+
+    with tab1:
+        st.markdown('<div class="sn-card"><div class="sn-card-title"><span>💹</span> Monthly Revenue</div>', unsafe_allow_html=True)
+        months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+        base = total_revenue / 12 if total_revenue > 0 else 42000
+        vals = [base * (0.65 + 0.04 * i + 0.06 * (i % 4 == 0)) for i in range(12)]
+        fig = go.Figure(go.Bar(
+            x=months, y=vals,
+            marker=dict(
+                color=vals,
+                colorscale=[[0, "#1e3a5f"], [0.5, "#38bdf8"], [1, "#f472b6"]],
+                line=dict(width=0),
+            ),
+            text=[f"${v/1000:.0f}K" for v in vals],
+            textposition="outside",
+            textfont=dict(color="#64748b", size=10),
+        ))
+        fig.update_layout(
+            paper_bgcolor="transparent", plot_bgcolor="transparent",
+            font=dict(color="#64748b", family="Inter", size=11),
+            margin=dict(l=0, r=0, t=10, b=0), height=300,
+            xaxis=dict(showgrid=False, color="#2e4455"),
+            yaxis=dict(showgrid=True, gridcolor="rgba(244,114,182,.06)", color="#2e4455"),
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with tab2:
+        st.markdown('<div class="sn-card"><div class="sn-card-title"><span>📊</span> Pipeline Funnel</div>', unsafe_allow_html=True)
+        stages = ["Prospecting", "Qualification", "Proposal", "Negotiation", "Closed Won"]
+        counts_raw = []
+        for s in stages:
+            df = read_query("SELECT COUNT(*) AS c FROM deals WHERE stage = :s", {"s": s})
+            counts_raw.append(int(df.iloc[0]["c"]) if not df.empty else 0)
+        if sum(counts_raw) == 0:
+            counts_raw = [120, 85, 52, 31, 18]
+        fig2 = go.Figure(go.Funnel(
+            y=stages, x=counts_raw,
+            textinfo="value+percent initial",
+            marker=dict(color=["#1e3a5f","#1a5c82","#0e7bbf","#38bdf8","#f472b6"]),
+            textfont=dict(color="#f1f5f9"),
+        ))
+        fig2.update_layout(
+            paper_bgcolor="transparent", plot_bgcolor="transparent",
+            font=dict(color="#64748b", family="Inter", size=12),
+            margin=dict(l=0, r=0, t=10, b=0), height=300,
+        )
+        st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with tab3:
+        st.markdown('<div class="sn-card"><div class="sn-card-title"><span>🎯</span> Win / Loss Analysis</div>', unsafe_allow_html=True)
+        win_count  = closed_deals or 18
+        loss_count = max(5, int(win_count * 0.4))
+        open_count = max(10, total_deals - win_count - loss_count)
+        fig3 = go.Figure(go.Pie(
+            labels=["Won", "Lost", "Open"],
+            values=[win_count, loss_count, open_count],
+            hole=0.55,
+            marker=dict(colors=["#f472b6","#2e4455","#38bdf8"]),
+            textfont=dict(color="#f1f5f9", size=12),
+        ))
+        fig3.update_layout(
+            paper_bgcolor="transparent",
+            font=dict(color="#64748b", family="Inter"),
+            legend=dict(bgcolor="transparent", font=dict(color="#64748b")),
+            margin=dict(l=0, r=0, t=10, b=0), height=300,
+        )
+        st.plotly_chart(fig3, use_container_width=True, config={"displayModeBar": False})
+        st.markdown('</div>', unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAGE: TEAM
+# ═══════════════════════════════════════════════════════════════════════════════
+def page_team():
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">👥 Team Performance</div>'
+        '<div class="page-hdr-sub">Rep quotas, deals closed, and pipeline contribution</div></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    reps = [
+        ("Sarah Chen",   "Enterprise",  "$284K", "$320K",  89),
+        ("Marcus Hill",  "Mid-Market",  "$196K", "$240K",  82),
+        ("Aisha Patel",  "SMB",         "$143K", "$160K",  89),
+        ("Tom Rivera",   "Enterprise",  "$312K", "$380K",  82),
+        ("Emma Walsh",   "Mid-Market",  "$167K", "$200K",  84),
+        ("James Park",   "SMB",         "$98K",  "$120K",  82),
+        ("Leila Nasser", "Enterprise",  "$251K", "$300K",  84),
+        ("Chris Okonkwo","Mid-Market",  "$134K", "$160K",  84),
+    ]
+
+    tbl = (
+        '<div class="sn-card" style="padding:0;overflow:hidden;">'
+        '<table class="team-tbl">'
+        '<thead><tr>'
+        '<th>Rep</th><th>Segment</th><th>Revenue</th><th>Quota</th><th>Attainment</th>'
+        '</tr></thead><tbody>'
+    )
+    for name, seg, rev, quota, pct in reps:
+        initials = "".join(p[0] for p in name.split()[:2])
+        tbl += (
+            f'<tr>'
+            f'<td><span class="avatar">{initials}</span>'
+            f'<b style="color:#f1f5f9">{name}</b></td>'
+            f'<td style="color:#64748b">{seg}</td>'
+            f'<td style="color:#f472b6;font-weight:700">{rev}</td>'
+            f'<td style="color:#64748b">{quota}</td>'
+            f'<td>'
+            f'<div style="display:flex;align-items:center;gap:8px;">'
+            f'<div class="quota-bar"><div class="quota-fill" style="width:{pct}%"></div></div>'
+            f'<span style="font-size:12px;color:#38bdf8;font-weight:600">{pct}%</span>'
+            f'</div></td>'
+            f'</tr>'
+        )
+    tbl += '</tbody></table></div>'
+    st.markdown(tbl, unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAGE: INTEGRATIONS
+# ═══════════════════════════════════════════════════════════════════════════════
+def page_integrations():
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">🔌 Integrations</div>'
+        '<div class="page-hdr-sub">Connect your tools to SalesNova</div></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    integrations = [
+        ("📧", "Gmail",         "Email sync and tracking",                    True),
+        ("📅", "Google Calendar","Meeting and task scheduling",               True),
+        ("💬", "Slack",         "Team notifications and alerts",              True),
+        ("🔗", "LinkedIn",      "Lead enrichment from LinkedIn",              False),
+        ("📞", "Twilio",        "SMS and voice call tracking",                False),
+        ("📊", "HubSpot",       "Bi-directional CRM sync",                   False),
+        ("💳", "Stripe",        "Revenue and subscription data",              True),
+        ("🗂️", "Notion",        "Documentation and knowledge base",           False),
+        ("📋", "Zapier",        "Automation workflows",                       False),
+        ("🤖", "OpenAI",        "AI-powered insights and generation",         True),
+    ]
+
+    html = '<div class="int-grid">'
+    for icon, name, desc, connected in integrations:
+        status_html = (
+            f'<span class="int-status-on"><span class="dot-on"></span> Connected</span>'
+            if connected else
+            f'<span class="int-status-off"><span class="dot-off"></span> Not connected</span>'
+        )
+        html += (
+            f'<div class="int-card">'
+            f'<div class="int-card-hdr"><div class="int-icon">{icon}</div>'
+            f'<div class="int-name">{name}</div></div>'
+            f'<div class="int-desc">{desc}</div>'
+            f'{status_html}'
+            f'</div>'
+        )
+    html += '</div>'
+    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+    st.markdown(html, unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAGE: SETTINGS
+# ═══════════════════════════════════════════════════════════════════════════════
+def page_settings():
+    st.markdown(
+        '<div class="page-hdr">'
+        '<div><div class="page-hdr-title">⚙️ Settings</div>'
+        '<div class="page-hdr-sub">Configure SalesNova to your preferences</div></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    tab1, tab2, tab3 = st.tabs(["AI Model", "Notifications", "Team & Billing"])
+
+    with tab1:
+        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown('<div class="sn-card-title"><span>🤖</span> AI Configuration</div>', unsafe_allow_html=True)
+        ai_settings = [
+            ("AI Model",          "gpt-4o-mini",              "Model used for agent responses"),
+            ("RAG Knowledge Base","FAISS — 5 indexes loaded",  "Vector store for sales knowledge"),
+            ("Streaming",         "Enabled",                  "Stream token-by-token responses"),
+            ("Memory Context",    "Last 6 messages",           "Conversation history window"),
+        ]
+        for k, v, d in ai_settings:
+            st.markdown(
+                f'<div class="settings-row">'
+                f'<div><div class="settings-label">{k}</div>'
+                f'<div class="settings-desc">{d}</div></div>'
+                f'<div style="font-size:12px;color:#f472b6;font-weight:600">{v}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with tab2:
+        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown('<div class="sn-card-title"><span>🔔</span> Notification Preferences</div>', unsafe_allow_html=True)
+        notif_settings = [
+            ("New Lead Alerts",   True,  "Get notified when a new lead is added"),
+            ("Deal Stage Changes",True,  "Alert when a deal moves to a new stage"),
+            ("Task Reminders",    True,  "Daily digest of upcoming tasks"),
+            ("Weekly Report",     False, "Receive a weekly performance summary"),
+            ("AI Suggestions",    True,  "Proactive AI recommendations"),
+        ]
+        for label, on, desc in notif_settings:
+            tog_cls = "tog on" if on else "tog off"
+            st.markdown(
+                f'<div class="settings-row">'
+                f'<div><div class="settings-label">{label}</div>'
+                f'<div class="settings-desc">{desc}</div></div>'
+                f'<div class="{tog_cls}"></div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with tab3:
+        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown('<div class="sn-card-title"><span>💳</span> Team & Billing</div>', unsafe_allow_html=True)
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.metric("Active Seats", f"{active_reps}")
+        with c2:
+            st.metric("Plan", "Enterprise")
+        with c3:
+            st.metric("Next Renewal", "2026-09-01")
+        st.markdown('<br><div style="font-size:12px;color:#64748b;">Manage team members, roles, and billing details from the admin portal.</div>', unsafe_allow_html=True)
+        st.markdown('</div>', unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# ROUTER
+# ═══════════════════════════════════════════════════════════════════════════════
+page = st.session_state.page
+
+if page == "Dashboard":
+    page_dashboard()
+elif page == "AI Assistant":
+    page_ai()
+elif page == "Sales Pipeline":
+    page_pipeline()
+elif page == "Leads & Contacts":
+    page_leads()
+elif page == "Analytics":
+    page_analytics()
+elif page == "Team":
+    page_team()
+elif page == "Integrations":
+    page_integrations()
+elif page == "Settings":
+    page_settings()
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# FAB — floating AI button
+# ═══════════════════════════════════════════════════════════════════════════════
+st.markdown("""
+<button id="fab" title="Open AI Assistant" onclick="
+  window.parent.postMessage({type:'streamlit:setComponentValue'}, '*');
+">🤖</button>
+""", unsafe_allow_html=True)
