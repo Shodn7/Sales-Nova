@@ -74,13 +74,22 @@ st.markdown("""
     padding-right: 1.5rem !important;
 }
 
-/* ── Sidebar ──────────────────────────────────────────── */
+/* ── Sidebar — fixed ──────────────────────────────────── */
 section[data-testid="stSidebar"] {
     background: #030817 !important;
     border-right: 1px solid rgba(244,114,182,.12) !important;
     width: 248px !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    height: 100vh !important;
+    z-index: 100 !important;
+    overflow-y: auto !important;
 }
-section[data-testid="stSidebar"] > div { padding-top: 0 !important; }
+section[data-testid="stSidebar"] > div {
+    padding-top: 0 !important;
+    height: 100% !important;
+}
 
 .sb-logo {
     padding: 22px 20px 16px;
@@ -1834,10 +1843,55 @@ elif page == "Settings":
     page_settings()
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# FAB — floating AI button
+# FAB — floating AI button (hidden st.button triggered by JS)
 # ═══════════════════════════════════════════════════════════════════════════════
 st.markdown("""
-<button id="fab" title="Open AI Assistant" onclick="
-  window.parent.postMessage({type:'streamlit:setComponentValue'}, '*');
-">🤖</button>
+<style>
+/* Hide the real button but keep it clickable via JS */
+div[data-testid="stButton"]:has(button[kind="secondary"][data-fab="true"]) {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 9999 !important;
+    width: 56px !important;
+    height: 56px !important;
+}
+div[data-testid="stButton"]:has(button[kind="secondary"][data-fab="true"]) button {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 50% !important;
+    background: linear-gradient(135deg, #f472b6, #be185d) !important;
+    border: none !important;
+    color: #fff !important;
+    font-size: 22px !important;
+    box-shadow: 0 6px 24px rgba(244,114,182,.5) !important;
+    padding: 0 !important;
+    cursor: pointer !important;
+    transition: transform .2s, box-shadow .2s !important;
+}
+div[data-testid="stButton"]:has(button[kind="secondary"][data-fab="true"]) button:hover {
+    transform: scale(1.08) !important;
+    box-shadow: 0 8px 32px rgba(244,114,182,.65) !important;
+    background: linear-gradient(135deg, #f472b6, #be185d) !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+if st.button("🤖", key="fab_btn", help="Open AI Assistant"):
+    st.session_state.page = "AI Assistant"
+    st.rerun()
+
+# Inject data-fab attribute so CSS can target it
+st.markdown("""
+<script>
+(function() {
+    var btns = window.parent.document.querySelectorAll('button');
+    btns.forEach(function(b) {
+        if (b.textContent.trim() === '🤖') {
+            b.setAttribute('data-fab', 'true');
+            b.title = 'Open AI Assistant';
+        }
+    });
+})();
+</script>
 """, unsafe_allow_html=True)
