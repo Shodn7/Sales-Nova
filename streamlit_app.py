@@ -1299,22 +1299,16 @@ with col_right:
             bars_html = ""
             for _, row in stage_df.iterrows():
                 pct = int(row["count"] / total_c * 100) if total_c > 0 else 0
-                bars_html += f"""
-                <div class="stage-bar-row">
-                    <div class="stage-bar-label">
-                        <span>{row['stage']}</span>
-                        <span>{row['count']:,} ({pct}%)</span>
-                    </div>
-                    <div class="stage-bar-track">
-                        <div class="stage-bar-fill" style="width:{pct}%"></div>
-                    </div>
-                </div>"""
-            st.markdown(f"""
-            <div class="rp-card">
-                <div class="rp-card-title"><span>📈</span> Pipeline by Stage</div>
-                {bars_html}
-            </div>
-            """, unsafe_allow_html=True)
+                bars_html += (
+                    f'<div class="stage-bar-row">'
+                    f'<div class="stage-bar-label"><span>{row["stage"]}</span><span>{row["count"]:,} ({pct}%)</span></div>'
+                    f'<div class="stage-bar-track"><div class="stage-bar-fill" style="width:{pct}%"></div></div>'
+                    f'</div>'
+                )
+            st.markdown(
+                f'<div class="rp-card"><div class="rp-card-title"><span>📈</span> Pipeline by Stage</div>{bars_html}</div>',
+                unsafe_allow_html=True,
+            )
 
     elif menu_selection == "📈  Sales Pipeline":
         deals_df = read_query("""
@@ -1328,20 +1322,18 @@ with col_right:
         if not deals_df.empty:
             rows_html = ""
             for _, row in deals_df.iterrows():
-                rows_html += f"""
-                <div class="kpi-item" style="flex-direction:column; align-items:flex-start; gap:3px;">
-                    <div class="kpi-label">{row['company']}</div>
-                    <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
-                        <span class="kpi-value" style="font-size:12px;">${float(row['value']):,.0f}</span>
-                        <span class="sec-tag" style="font-size:9px;">{row['stage']}</span>
-                    </div>
-                </div>"""
-            st.markdown(f"""
-            <div class="rp-card">
-                <div class="rp-card-title"><span>📈</span> Top Deals</div>
-                <div class="kpi-row">{rows_html}</div>
-            </div>
-            """, unsafe_allow_html=True)
+                rows_html += (
+                    f'<div class="kpi-item" style="flex-direction:column;align-items:flex-start;gap:3px;">'
+                    f'<div class="kpi-label">{row["company"]}</div>'
+                    f'<div style="display:flex;justify-content:space-between;width:100%;align-items:center;">'
+                    f'<span class="kpi-value" style="font-size:12px;">${float(row["value"]):,.0f}</span>'
+                    f'<span class="sec-tag" style="font-size:9px;">{row["stage"]}</span>'
+                    f'</div></div>'
+                )
+            st.markdown(
+                f'<div class="rp-card"><div class="rp-card-title"><span>📈</span> Top Deals</div><div class="kpi-row">{rows_html}</div></div>',
+                unsafe_allow_html=True,
+            )
 
     elif menu_selection == "👤  Leads & Contacts":
         leads_df = read_query("""
@@ -1354,20 +1346,17 @@ with col_right:
         if not leads_df.empty:
             rows_html = ""
             for _, row in leads_df.iterrows():
-                rows_html += f"""
-                <div class="activity-item">
-                    <div class="activity-dot"></div>
-                    <div>
-                        <div class="activity-text">{row['contact']}</div>
-                        <div class="activity-time">{row['company']} · {row['status']}</div>
-                    </div>
-                </div>"""
-            st.markdown(f"""
-            <div class="rp-card">
-                <div class="rp-card-title"><span>👤</span> Recent Leads</div>
-                {rows_html}
-            </div>
-            """, unsafe_allow_html=True)
+                rows_html += (
+                    f'<div class="activity-item">'
+                    f'<div class="activity-dot"></div>'
+                    f'<div><div class="activity-text">{row["contact"]}</div>'
+                    f'<div class="activity-time">{row["company"]} · {row["status"]}</div></div>'
+                    f'</div>'
+                )
+            st.markdown(
+                f'<div class="rp-card"><div class="rp-card-title"><span>👤</span> Recent Leads</div>{rows_html}</div>',
+                unsafe_allow_html=True,
+            )
 
     elif menu_selection == "📉  Analytics & Reports":
         st.markdown(f"""
