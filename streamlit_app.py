@@ -2650,34 +2650,35 @@ def page_leads():
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: ANALYTICS
 # ─────────────────────────────────────────────────────────────────────────────
-@st.cache_data(ttl=120, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner="Nova is analyzing your CRM…")
 def get_analytics_intel() -> dict:
     """Single source of decision intelligence — all derived from live Neon CRM
     data (read-only). Powers insights, predictions, funnel, segments, and the
     conversation/report layers. Cached so the page stays instant."""
-    stages = read_query(
-        "SELECT stage, COUNT(*) AS c, COALESCE(SUM(value),0) AS val FROM deals GROUP BY stage"
-    )
-    stage_c   = {str(r["stage"]): int(r["c"]) for _, r in stages.iterrows()}
-    stage_val = {str(r["stage"]): float(r["val"]) for _, r in stages.iterrows()}
-    won  = stage_c.get("won", 0) + stage_c.get("Closed Won", 0) + stage_c.get("closed", 0)
-    lost = stage_c.get("lost", 0)
-    open_ct = stage_c.get("open", 0)
-    nego_ct = stage_c.get("negotiation", 0)
-    win_rate = (won / (won + lost) * 100) if (won + lost) else 0.0
-    open_val = stage_val.get("open", 0.0) + stage_val.get("negotiation", 0.0)
-
-    fc = read_query("""
+    # One scan of `deals` covers stage mix, probability-weighted forecast
+    # windows, and value-based segments (fewer Neon round-trips = faster).
+    dealagg = read_query("""
         SELECT
-          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 30 THEN value ELSE 0 END),0) AS f30,
-          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 60 THEN value ELSE 0 END),0) AS f60,
-          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 90 THEN value ELSE 0 END),0) AS f90
-        FROM deals WHERE stage IN ('open','negotiation')
+          COUNT(*) FILTER (WHERE stage IN ('won','Closed Won','closed'))   AS won,
+          COUNT(*) FILTER (WHERE stage = 'lost')                           AS lost,
+          COUNT(*) FILTER (WHERE stage = 'open')                           AS open_ct,
+          COUNT(*) FILTER (WHERE stage = 'negotiation')                    AS nego,
+          COALESCE(SUM(value) FILTER (WHERE stage IN ('open','negotiation')),0) AS open_val,
+          COALESCE(SUM(CASE WHEN stage IN ('open','negotiation') AND expected_close_date < CURRENT_DATE + 30 THEN value ELSE 0 END),0) AS f30,
+          COALESCE(SUM(CASE WHEN stage IN ('open','negotiation') AND expected_close_date < CURRENT_DATE + 60 THEN value ELSE 0 END),0) AS f60,
+          COALESCE(SUM(CASE WHEN stage IN ('open','negotiation') AND expected_close_date < CURRENT_DATE + 90 THEN value ELSE 0 END),0) AS f90,
+          COUNT(DISTINCT lead_id) FILTER (WHERE value >= 400000)           AS high_value,
+          COUNT(DISTINCT lead_id) FILTER (WHERE value > 0 AND value < 50000) AS price_sensitive
+        FROM deals
     """)
+    d0 = dealagg.iloc[0]
+    won, lost = int(d0["won"]), int(d0["lost"])
+    open_ct, nego_ct = int(d0["open_ct"]), int(d0["nego"])
+    win_rate = (won / (won + lost) * 100) if (won + lost) else 0.0
+    open_val = float(d0["open_val"])
     wr = win_rate / 100.0
-    f30 = float(fc.iloc[0]["f30"]) * wr if not fc.empty else 0.0
-    f60 = float(fc.iloc[0]["f60"]) * wr if not fc.empty else 0.0
-    f90 = float(fc.iloc[0]["f90"]) * wr if not fc.empty else 0.0
+    f30, f60, f90 = float(d0["f30"]) * wr, float(d0["f60"]) * wr, float(d0["f90"]) * wr
+    hv_ct, ps_ct = int(d0["high_value"]), int(d0["price_sensitive"])
 
     chan = read_query("""
         SELECT source,
@@ -2704,20 +2705,21 @@ def get_analytics_intel() -> dict:
     churn_ct  = int(churn.iloc[0]["c"]) if not churn.empty else 0
     churn_val = float(churn.iloc[0]["val"]) if not churn.empty else 0.0
 
-    # Fast scalar subqueries (avoids a 100k-row GROUP BY). High-value tuned to
-    # the real distribution (deals top out near $500K; p90 ≈ $450K).
-    seg = read_query("""
+    # Lead-status segments in one scan; value segments come from the deals scan.
+    # High-value tuned to the real distribution (deals top out near $500K, p90 ≈ $450K).
+    leadagg = read_query("""
         SELECT
-          (SELECT COUNT(*) FROM leads WHERE status IN ('negotiation','proposal'))            AS hot,
-          (SELECT COUNT(*) FROM leads WHERE status = 'qualified')                            AS warm,
-          (SELECT COUNT(*) FROM leads WHERE status = 'new')                                  AS cold,
-          (SELECT COUNT(*) FROM leads WHERE status IN ('qualified','proposal','negotiation'))AS likely,
-          (SELECT COUNT(DISTINCT lead_id) FROM deals WHERE value >= 400000)                  AS high_value,
-          (SELECT COUNT(DISTINCT lead_id) FROM deals WHERE value > 0 AND value < 50000)      AS price_sensitive
+          COUNT(*) FILTER (WHERE status IN ('negotiation','proposal'))             AS hot,
+          COUNT(*) FILTER (WHERE status = 'qualified')                             AS warm,
+          COUNT(*) FILTER (WHERE status = 'new')                                   AS cold,
+          COUNT(*) FILTER (WHERE status IN ('qualified','proposal','negotiation')) AS likely
+        FROM leads
     """)
-    sg = seg.iloc[0] if not seg.empty else {}
-    segments = {k: int(sg[k]) if not seg.empty else 0
-                for k in ["hot", "warm", "cold", "high_value", "price_sensitive", "likely"]}
+    l0 = leadagg.iloc[0]
+    segments = {
+        "hot": int(l0["hot"]), "warm": int(l0["warm"]), "cold": int(l0["cold"]),
+        "likely": int(l0["likely"]), "high_value": hv_ct, "price_sensitive": ps_ct,
+    }
 
     conv = read_query("""
         SELECT
