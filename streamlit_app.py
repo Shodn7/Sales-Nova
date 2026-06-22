@@ -17,6 +17,7 @@ from app.tools.rag_tools import (
     search_followup_knowledge,
     search_reporting_knowledge,
 )
+from app.tools.analytics_tool import run_analytical_query, format_query_result
 
 # ─────────────────────────────────────────────────────────────────────────────
 # INIT
@@ -893,7 +894,7 @@ def get_crm_context() -> str:
     """)
     lowest  = f"ID:{low_df.iloc[0]['id']} {low_df.iloc[0]['co']} ${low_df.iloc[0]['value']:,.0f}" if not low_df.empty else "N/A"
     highest = f"ID:{high_df.iloc[0]['id']} {high_df.iloc[0]['co']} ${high_df.iloc[0]['value']:,.0f}" if not high_df.empty else "N/A"
-    return f"CRM: Leads={total_leads}, Deals={total_deals}, Pipeline=${pipeline_val:,.0f}, Lowest={lowest}, Highest={highest}"
+    return f"CRM: Leads={total_leads:,}, Deals={total_deals:,}, Pipeline=${pipeline_val:,.0f}, Lowest={lowest}, Highest={highest}"
 
 def get_memory_context() -> str:
     msgs = st.session_state.get("messages", [])[-6:]
@@ -1551,6 +1552,21 @@ def handle_direct_db(user_message: str) -> str:
         "- `last deal` / `highest deal`"
     )
 
+# Patterns that signal an ad-hoc analytical question needing a live filtered query
+# (the static CRM summary can't answer these — e.g. "which deals over 400K are overdue").
+_ANALYTICAL_PATTERNS = (
+    "which", "how many", "list", "show all", "show me all", "top ", "bottom ",
+    "more than", "less than", "greater than", "over ", "under ", "above", "below",
+    "at risk", "overdue", "past due", "stale", "by owner", "by source", "by stage",
+    "average", "highest", "lowest", "between", "per owner", "per stage",
+)
+
+
+def needs_data_query(user_message: str) -> bool:
+    t = user_message.lower()
+    return any(p in t for p in _ANALYTICAL_PATTERNS)
+
+
 def run_manager_agent(user_message: str) -> dict:
     msg_type = classify_message(user_message)
     if msg_type in NON_CRM_RESPONSES:
@@ -1561,6 +1577,28 @@ def run_manager_agent(user_message: str) -> dict:
     sources        = extract_sources(rag_context) if selected_agent != "Reporting Agent" else []
     memory_context = get_memory_context()
     crm_context    = get_crm_context()
+
+    # For analytical questions, run a safe live SQL query. If it succeeds, answer
+    # directly from the rows with a focused prompt (no greeting example to fall back to).
+    if needs_data_query(user_message):
+        query_result = run_analytical_query(user_message)
+        if query_result.get("ok"):
+            focused_prompt = f"""You are SalesNova CRM Assistant. Answer the user's question using ONLY the live query results below — these are real rows from the CRM database.
+
+User question: {user_message}
+
+Live query results:
+{format_query_result(query_result)}
+
+Rules:
+- Answer the question directly and concisely using the rows above.
+- If it says 0 matching rows, state clearly that NO records match the criteria. Do NOT say the data is unavailable, and do NOT greet the user.
+- Use bullet points for lists. Format money with commas and a $ sign.
+- End with one short, relevant next-step question."""
+            response = get_llm().invoke(focused_prompt).content
+            return {"agent": selected_agent, "response": response, "sources": sources}
+
+    live_query_context = "Not needed."
     prompt = f"""You are SalesNova CRM Assistant — a professional sales operations AI. Respond only about CRM tasks.
 If the user sends a greeting or casual message, respond in one sentence and redirect to CRM tasks.
 
@@ -1568,12 +1606,14 @@ User request: {user_message}
 Selected specialist agent: {selected_agent}
 Conversation memory (last 3 turns): {memory_context}
 Live CRM database: {crm_context}
+Live query results (real rows from the database for this question): {live_query_context}
 Sales knowledge base (RAG): {rag_context}
 
 Response rules:
 - Always respond as a professional CRM assistant, not a general chatbot.
 - Keep responses structured: use bullet points or short paragraphs.
 - For CRM questions: reference the live database numbers above — pull actual figures each time, never reuse numbers from prior turns.
+- When "Live query results" are provided, base your answer ONLY on those rows. If it says 0 matching rows, state clearly that no records match the criteria — do NOT say the data is unavailable.
 - For sales strategy questions: use the RAG knowledge base above.
 - Never invent leads, deals, or policies that are not in the context.
 - If an email or follow-up template is available in RAG, use it directly — do not ask for more info.
