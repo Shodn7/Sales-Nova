@@ -20,11 +20,8 @@ from app.tools.rag_tools import (
 )
 from app.tools.analytics_tool import run_analytical_query, format_query_result
 
-try:
-    from audio_recorder_streamlit import audio_recorder
-    _VOICE_AVAILABLE = True
-except Exception:
-    _VOICE_AVAILABLE = False
+# Native st.audio_input (Streamlit ≥1.40) — no third-party iframe, fully CSS-stylable
+_VOICE_AVAILABLE = hasattr(st, "audio_input")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ICON SYSTEM — Lucide (https://lucide.dev), inline SVG, single library
@@ -1163,26 +1160,38 @@ div[data-testid="stChatMessage"] b { color: #e2e8f0 !important; }
 div[data-testid="stChatInput"] textarea::placeholder { color: #9e9e9e !important; opacity: 1 !important; }
 div[data-testid="stChatInput"] textarea { color: #e2e8f0 !important; }
 
-/* Voice mic — transparent pink SVG icon, floated just left of the chat send arrow */
+/* Voice recorder (native st.audio_input) — collapsed to a bare pink mic icon,
+   sitting just left of the chat send arrow with no background box. */
 .st-key-voice_recorder {
     position: fixed !important;
-    bottom: 30px !important;
-    right: 116px !important;
-    width: 42px !important;
-    min-width: 42px !important;
+    bottom: 20px !important;       /* same row as the send button */
+    right: 70px !important;        /* just left of the native send arrow */
+    width: 40px !important;
+    height: 40px !important;
+    overflow: hidden !important;   /* clip the timer / waveform / player */
     z-index: 1000 !important;
     margin: 0 !important;
-    background: transparent !important;
 }
+/* Strip ALL backgrounds, borders and boxes from every layer */
 .st-key-voice_recorder,
-.st-key-voice_recorder > div,
-.st-key-voice_recorder iframe {
+.st-key-voice_recorder *,
+.st-key-voice_recorder [data-testid="stAudioInput"],
+.st-key-voice_recorder [data-testid="stAudioInput"] * {
     background: transparent !important;
+    background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
 }
-/* Subtle hover affordance matching the SalesNova pink theme */
-.st-key-voice_recorder:hover { filter: brightness(1.15); transform: scale(1.08); transition: .15s; }
+/* Keep only the record (mic) button; hide timer, waveform, play, download, clear */
+.st-key-voice_recorder [data-testid="stAudioInput"] {
+    min-height: 40px !important;
+    width: 40px !important;
+    overflow: hidden !important;
+}
+.st-key-voice_recorder [data-testid="stAudioInput"] svg { fill: #f472b6 !important; color: #f472b6 !important; }
+.st-key-voice_recorder [data-testid="stAudioInput"] button:first-child { color: #f472b6 !important; }
+.st-key-voice_recorder label { display: none !important; }
+.st-key-voice_recorder:hover { background: rgba(244,114,182,.12) !important; border-radius: 50% !important; }
 
 /* Tabs */
 .stTabs [data-baseweb="tab-list"] {
@@ -1829,6 +1838,18 @@ def handle_write_preview(user_message: str) -> str:
             f"- **Activity Type:** {act_type}\n"
             f"- **Note:** {note}\n\n"
             f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── CREATE LEAD — clarification: contact given but company missing ──────────
+    incomplete_lead = re.match(
+        r'(?:add|create\s+lead|new\s+lead)\s+([A-Za-z_\-]+)\s*$', msg
+    )
+    if incomplete_lead:
+        contact_name = incomplete_lead.group(1).replace("_", " ").title()
+        st.session_state["pending_clarification"] = {"field": "company", "contact": contact_name}
+        return (
+            f"📝 I can create a lead for **{contact_name}**, but I need one more detail:\n\n"
+            f"**Which company is {contact_name} from?** (just reply with the company name)"
         )
 
     # ── CREATE LEAD ────────────────────────────────────────────────────────────
@@ -2749,23 +2770,16 @@ def page_ai():
 
     # ── Voice note: record → Whisper transcription → feed into the chat pipeline ──
     if _VOICE_AVAILABLE:
-        # Renders a transparent SVG mic icon (pink) — no white box. Floated next to
-        # the chat-input send arrow via CSS (.st-key-voice_recorder). Returns bytes.
+        # Native widget — styled via CSS (.st-key-voice_recorder) to sit inside the bar.
         with st.container(key="voice_recorder"):
-            audio_bytes = audio_recorder(
-                text="",
-                icon_size="lg",
-                neutral_color="#f472b6",      # SalesNova pink (idle)
-                recording_color="#ec4899",    # deeper pink while recording
-                key="voice_audio",
-            )
-        if audio_bytes:
-            # Avoid re-transcribing the same clip on every rerun
-            if st.session_state.get("_last_audio_len") != len(audio_bytes):
+            audio_val = st.audio_input("Voice note", label_visibility="collapsed", key="voice_audio")
+        if audio_val is not None:
+            audio_bytes = audio_val.getvalue()
+            if audio_bytes and st.session_state.get("_last_audio_len") != len(audio_bytes):
                 st.session_state["_last_audio_len"] = len(audio_bytes)
                 with st.spinner("Transcribing voice note…"):
                     from app.tools.voice_tool import transcribe_audio
-                    tr = transcribe_audio(audio_bytes)
+                    tr = transcribe_audio(audio_bytes, filename="voice.wav")
                 if tr.get("ok"):
                     st.session_state["_chip_prompt"] = tr["text"]
                     st.rerun()
@@ -2779,6 +2793,17 @@ def page_ai():
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user", avatar=_chat_avatar("user")):
             st.markdown(prompt)
+
+        # Answering a pending clarification (e.g. the missing company for a new lead)
+        _clar = st.session_state.get("pending_clarification")
+        if _clar and not any(prompt.lower().strip().startswith(c) for c in CANCEL_KEYWORDS):
+            if _clar.get("field") == "company":
+                st.session_state.pop("pending_clarification", None)
+                company = prompt.strip().replace(" ", "_")
+                contact = _clar["contact"].replace(" ", "_")
+                prompt = f"add {contact} from {company}"  # rewrite into a complete create-lead command
+        elif _clar:
+            st.session_state.pop("pending_clarification", None)
 
         msg_type = classify_message(prompt)
         streamed = msg_type not in ("cancel", "confirm", "delete", "direct_db", "write")
@@ -3641,7 +3666,10 @@ elif page == "Settings":         page_settings()
 # param. Streamlit detects the URL change, reruns, and the block at the top of
 # SESSION STATE catches fab_nav=ai → sets page="AI Assistant" → st.rerun().
 # This is identical to how sidebar navigation works and requires zero JS.
-st.markdown("""
+# Hidden on the AI Assistant page itself: there it's redundant and would overlap
+# the chat input bar.
+if page != "AI Assistant":
+    st.markdown("""
 <a id="sn-fab" href="?fab_nav=ai" title="Open AI Assistant" aria-label="Open AI Assistant">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
        stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
