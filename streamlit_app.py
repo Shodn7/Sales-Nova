@@ -1531,12 +1531,19 @@ Sales knowledge base (RAG): {rag_context}
 Response rules:
 - Always respond as a professional CRM assistant, not a general chatbot.
 - Keep responses structured: use bullet points or short paragraphs.
-- For CRM questions: reference the live database numbers above — never reuse numbers from prior turns.
+- For CRM questions: reference the live database numbers above — pull actual figures each time, never reuse numbers from prior turns.
 - For sales strategy questions: use the RAG knowledge base above.
-- Never invent leads, deals, or policies not in the context.
-- If an email or follow-up template is available in RAG, use it directly.
-- If something critical is missing, ask for only that one thing.
-- End every response with a clear next action or question to move the sales process forward."""
+- Never invent leads, deals, or policies that are not in the context.
+- If an email or follow-up template is available in RAG, use it directly — do not ask for more info.
+- If something critical is missing (like a client name), ask for only that one thing.
+- If the message is short or ambiguous and doesn't map to any CRM action, ask a brief clarifying question.
+- End every response with a clear next action or question to move the sales process forward.
+
+Examples of professional response STYLE (always substitute real numbers from context, never placeholders):
+- Greeting → "Welcome to SalesNova. You have [actual lead count] active leads and a pipeline value of [actual value]. How can I help — leads, deals, reports, or follow-ups?"
+- Lead question → "Based on your CRM data, here are the relevant leads: [details]. Recommended next action: schedule a follow-up call within 48 hours."
+- Report request → "Here is your pipeline summary: [actual numbers]. Do you want a breakdown by owner or source?"
+- Ambiguous → "I'm not sure what you'd like to do — could you clarify? For example: check a lead, update a deal, or view a report." """
     response = get_llm().invoke(prompt).content
     return {"agent": selected_agent, "response": response, "sources": sources}
 
@@ -1720,9 +1727,14 @@ def page_ai():
         msg_type = classify_message(prompt)
         with st.chat_message("assistant"):
             if msg_type == "cancel":
-                st.session_state["pending_write"] = None
-                st.session_state["pending_action"] = None
-                response = "Cancelled. What else can I help you with?"
+                if st.session_state.get("pending_write"):
+                    st.session_state["pending_write"] = None
+                    response = "🚫 CRM update cancelled. Nothing was written to the database."
+                elif st.session_state.get("pending_action"):
+                    st.session_state["pending_action"] = None
+                    response = "🚫 Action cancelled. Nothing was changed."
+                else:
+                    response = "There is nothing pending to cancel."
                 st.markdown(response)
             elif msg_type == "confirm":
                 response = handle_confirm(prompt)
