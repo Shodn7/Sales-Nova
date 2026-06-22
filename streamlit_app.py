@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import time
+import urllib.parse
 import pandas as pd
 import streamlit as st
 from datetime import datetime
@@ -20,14 +21,65 @@ from app.tools.rag_tools import (
 from app.tools.analytics_tool import run_analytical_query, format_query_result
 
 # ─────────────────────────────────────────────────────────────────────────────
+# ICON SYSTEM — Lucide (https://lucide.dev), inline SVG, single library
+# One helper, one consistent 24×24 stroke grid. No emojis anywhere in the UI.
+# ─────────────────────────────────────────────────────────────────────────────
+_LUCIDE = {
+    "layout-dashboard": '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+    "bot": '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+    "square-kanban": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/>',
+    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "users-round": '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
+    "trending-up": '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    "plug": '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+    "settings": '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    "dollar-sign": '<line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    "handshake": '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
+    "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    "bar-chart-3": '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    "line-chart": '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+    "phone": '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    "mail": '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    "calendar": '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
+    "check-circle": '<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>',
+    "briefcase": '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+    "monitor": '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+    "trophy": '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    "list-checks": '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+    "lightbulb": '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+    "credit-card": '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+    "sparkles": '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .962 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.962 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
+    "linkedin": '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/>',
+    "git-merge": '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+    "zap": '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    "notebook-text": '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5"/><path d="M9.5 12H16"/><path d="M9.5 16H14"/>',
+    "bell": '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+    "message-square": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    "rotate-cw": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+    "search": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+}
+
+def icon(name: str, size: int = 16, cls: str = "", stroke: str = "currentColor", sw: float = 2) -> str:
+    """Return an inline Lucide SVG string. Single, consistent icon system."""
+    inner = _LUCIDE.get(name, "")
+    return (
+        f'<svg class="lucide {cls}" width="{size}" height="{size}" viewBox="0 0 24 24" '
+        f'fill="none" stroke="{stroke}" stroke-width="{sw}" stroke-linecap="round" '
+        f'stroke-linejoin="round" style="vertical-align:middle;flex-shrink:0">{inner}</svg>'
+    )
+
+# ─────────────────────────────────────────────────────────────────────────────
 # INIT
 # ─────────────────────────────────────────────────────────────────────────────
 load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
+_FAVICON = os.path.join(os.path.dirname(__file__), "assets", "favicon.svg")
 st.set_page_config(
     page_title="SalesNova · AI CRM",
-    page_icon="⚡",
+    page_icon=_FAVICON if os.path.exists(_FAVICON) else None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -74,42 +126,61 @@ header[data-testid="stHeader"] {
 }
 header[data-testid="stHeader"] > div > div { visibility: hidden; }
 
-/* ── Sidebar toggle — fixed pill on the left edge ─────────
-   Streamlit's native collapsedControl button handles both
-   collapse AND expand, so we simply restyle it in place.   */
+/* ── Sidebar restore button — fixed pill on the left edge ──
+   Streamlit 1.58 renamed the collapsed expand control to
+   [data-testid="stExpandSidebarButton"]. It only appears when
+   the sidebar is collapsed, which is exactly when we want the
+   pill, so we restyle it into an always-visible left-edge tab.
+   (Older builds used "collapsedControl" — kept as a fallback.) */
+[data-testid="stExpandSidebarButton"],
 [data-testid="collapsedControl"] {
     visibility: visible !important;
     position: fixed !important;
     left: 0 !important;
     top: 50% !important;
     transform: translateY(-50%) !important;
-    width: 28px !important;
-    height: 52px !important;
+    width: 30px !important;
+    height: 56px !important;
     background: linear-gradient(180deg, #f472b6 0%, #be185d 100%) !important;
     border: none !important;
-    border-radius: 0 10px 10px 0 !important;
+    border-radius: 0 12px 12px 0 !important;
     cursor: pointer !important;
-    z-index: 99999 !important;
+    z-index: 999999 !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
     box-shadow: 3px 0 16px rgba(244,114,182,.45) !important;
     transition: width .2s ease, box-shadow .2s ease !important;
     padding: 0 !important;
+    margin: 0 !important;
     opacity: 1 !important;
 }
+[data-testid="stExpandSidebarButton"]:hover,
 [data-testid="collapsedControl"]:hover {
-    width: 34px !important;
+    width: 38px !important;
     box-shadow: 4px 0 24px rgba(244,114,182,.65) !important;
 }
-/* Style the chevron icon inside the button */
-[data-testid="collapsedControl"] svg {
-    width: 16px !important;
-    height: 16px !important;
-    stroke: #fff !important;
-    fill: none !important;
-    stroke-width: 2.5 !important;
+/* Force a chevron icon + label so the tab is unmistakable */
+[data-testid="stExpandSidebarButton"] button,
+[data-testid="stExpandSidebarButton"] {
+    background: transparent !important;
+    border: none !important;
+    width: 100% !important;
+    height: 100% !important;
 }
+[data-testid="stExpandSidebarButton"] svg,
+[data-testid="collapsedControl"] svg {
+    width: 18px !important;
+    height: 18px !important;
+    stroke: #fff !important;
+    fill: #fff !important;
+    stroke-width: 2.5 !important;
+    color: #fff !important;
+}
+/* NOTE: no pulse/animation pseudo-element here on purpose.
+   A looping box-shadow halo read as a translucent "moving layer"
+   bleeding over the page content when the sidebar was collapsed.
+   The static pink pill is affordance enough. */
 
 /* ── Sidebar ──────────────────────────────────────────── */
 section[data-testid="stSidebar"] {
@@ -123,6 +194,34 @@ section[data-testid="stSidebar"] > div > div {
     padding-top: 0 !important;
 }
 
+/* ── No overlay / blur / dim over main content ────────────
+   The main content area must never be obscured. Strip any
+   filter, blur, dim, or stray scrim — whether from Streamlit
+   or our own CSS — and keep it fully interactive. */
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"],
+.block-container {
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+}
+
+/* When collapsed (aria-expanded="false"), the sidebar must not
+   bleed onto, dim, or capture clicks over the page. Streamlit
+   already slides it off-canvas; this guarantees no leftover
+   border/shadow strip and no click-blocking. */
+section[data-testid="stSidebar"][aria-expanded="false"] {
+    border-right: none !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+}
+/* The restore pill is the one collapsed-state element that must
+   stay clickable. */
+[data-testid="stExpandSidebarButton"] { pointer-events: auto !important; }
+
 /* Logo block */
 .sb-brand {
     padding: 28px 20px 20px;
@@ -130,14 +229,19 @@ section[data-testid="stSidebar"] > div > div {
     margin-bottom: 6px;
 }
 .sb-wordmark {
+    display: flex;
+    align-items: center;
+    gap: 9px;
     font-size: 28px;
     font-weight: 800;
     letter-spacing: -0.8px;
+    line-height: 1.15;
+}
+.sb-wordmark span {
     background: linear-gradient(135deg, #f472b6 20%, #38bdf8 80%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
-    line-height: 1.15;
 }
 .sb-tagline {
     font-size: 10.5px;
@@ -147,6 +251,25 @@ section[data-testid="stSidebar"] > div > div {
     font-weight: 500;
 }
 
+/* Refresh-data anchor in the sidebar */
+.sb-refresh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 10px 12px 0;
+    padding: 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: #9e9e9e;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color .15s var(--ease), color .15s var(--ease);
+}
+.sb-refresh:hover { border-color: var(--pink); color: #f472b6; }
+.sb-refresh:hover .lucide { stroke: #f472b6; }
+
 /* Nav section label */
 .sb-section {
     padding: 16px 20px 4px;
@@ -154,7 +277,7 @@ section[data-testid="stSidebar"] > div > div {
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #0xFF9E9E9E !important;
+    color: #9e9e9e !important;
 }
 
 /* Nav radio → full-width nav list (Linear / HubSpot style) */
@@ -171,14 +294,14 @@ section[data-testid="stSidebar"] .stRadio > div {
 section[data-testid="stSidebar"] .stRadio > div > label {
     display: flex !important;
     align-items: center !important;
-    gap: 10px !important;
+    gap: 11px !important;
     /* full width row — pill effect comes from border-radius on the row itself */
     width: 100% !important;
     box-sizing: border-box !important;
     padding: 9px 14px !important;
     border-radius: 7px !important;
     cursor: pointer !important;
-    color: #0xFF9E9E9E !important;
+    color: #9e9e9e !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
     transition: background .15s, color .15s !important;
@@ -188,6 +311,16 @@ section[data-testid="stSidebar"] .stRadio > div > label {
     overflow: hidden !important;
     text-overflow: ellipsis !important;
 }
+/* Lucide icon (background-image set per nth-of-type in Python) */
+section[data-testid="stSidebar"] .stRadio > div > label::before {
+    content: "" !important;
+    width: 18px !important;
+    height: 18px !important;
+    flex-shrink: 0 !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: contain !important;
+}
 /* hide the radio circle widget */
 section[data-testid="stSidebar"] .stRadio > div > label > div:first-child {
     display: none !important;
@@ -196,22 +329,14 @@ section[data-testid="stSidebar"] .stRadio > div > label:hover {
     background: rgba(244,114,182,.08) !important;
     color: #f0f4ff !important;
 }
-/* active row — full-width highlight */
+/* active row — full-width highlight + left accent (inset shadow, so the
+   ::before pseudo stays free for the icon) */
 section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"],
 section[data-testid="stSidebar"] .stRadio > div > label[aria-checked="true"] {
     background: rgba(244,114,182,.14) !important;
     color: #f8faff !important;
     font-weight: 600 !important;
-}
-/* left accent bar on active row */
-section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"]::before,
-section[data-testid="stSidebar"] .stRadio > div > label[aria-checked="true"]::before {
-    content: '';
-    position: absolute;
-    left: 0; top: 18%; bottom: 18%;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--pink);
+    box-shadow: inset 3px 0 0 var(--pink) !important;
 }
 section[data-testid="stSidebar"] .stRadio input { display: none !important; }
 section[data-testid="stSidebar"] .stRadio p {
@@ -397,6 +522,144 @@ section[data-testid="stSidebar"] .stButton button:hover {
     font-weight: 500;
 }
 
+/* ══════════════════════════════════════════════════════════
+   DASHBOARD 2.0 — enterprise SaaS redesign
+   ══════════════════════════════════════════════════════════ */
+
+/* Executive metric strip — borderless, divider-separated (Stripe-style) */
+.exec-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,.005));
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    padding: 6px 0;
+    margin-bottom: 18px;
+}
+.exec-cell {
+    padding: 18px 24px;
+    border-left: 1px solid rgba(255,255,255,.05);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.exec-cell:first-child { border-left: none; }
+.exec-top { display: flex; align-items: center; gap: 8px; }
+.exec-ico {
+    width: 30px; height: 30px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; flex-shrink: 0;
+}
+.exec-ico.pink { background: rgba(244,114,182,.13); }
+.exec-ico.sky  { background: rgba(56,189,248,.13); }
+.exec-ico.grn  { background: rgba(52,211,153,.13); }
+.exec-ico.vio  { background: rgba(167,139,250,.13); }
+.exec-label {
+    font-size: 11px; font-weight: 600; color: #94a3b8;
+    text-transform: uppercase; letter-spacing: .06em;
+}
+.exec-value {
+    font-size: 30px; font-weight: 800; color: #f1f5f9;
+    letter-spacing: -1.2px; line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.exec-delta { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+.exec-delta.up   { color: #34d399; }
+.exec-delta.down { color: #fb7185; }
+.exec-delta .muted { color: #64748b; font-weight: 500; }
+
+/* Section grid — 2 columns, premium spacing */
+.dash-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+/* Panel — replaces the old generic .card (no heavy border / shadow) */
+.panel {
+    position: relative;
+    background: var(--surf);
+    border: 1px solid rgba(255,255,255,.05);
+    border-radius: var(--r-lg);
+    padding: 24px;
+    overflow: hidden;
+}
+.panel-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 18px;
+}
+.panel-eyebrow {
+    font-size: 11px; font-weight: 600; color: #94a3b8;
+    text-transform: uppercase; letter-spacing: .07em;
+}
+.panel-sub { font-size: 11.5px; color: #64748b; margin-top: 3px; }
+.panel-tag {
+    font-size: 10.5px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+    background: rgba(56,189,248,.1); color: #7dd3fc;
+}
+
+/* Revenue Trend — executive KPI hero */
+.rev-figure {
+    font-size: 42px; font-weight: 800; color: #f8fafc;
+    letter-spacing: -2px; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.rev-meta { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.growth-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12.5px; font-weight: 700;
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(52,211,153,.13); color: #34d399;
+}
+.rev-caption { font-size: 12px; color: #64748b; }
+.rev-chart { margin-top: 22px; }
+.rev-chart svg { display: block; width: 100%; height: auto; }
+.rev-legend { display: flex; gap: 18px; margin-top: 12px; }
+.rev-legend span { font-size: 11px; color: #94a3b8; display: flex; align-items: center; gap: 6px; }
+.rev-legend i { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+
+/* Pipeline funnel */
+.funnel { display: flex; flex-direction: column; gap: 16px; }
+.funnel-row { display: flex; flex-direction: column; gap: 7px; }
+.funnel-meta { display: flex; align-items: center; justify-content: space-between; }
+.funnel-name { font-size: 12.5px; font-weight: 600; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+.funnel-dot { width: 8px; height: 8px; border-radius: 3px; flex-shrink: 0; }
+.funnel-count { font-size: 12.5px; font-weight: 700; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+.funnel-count small { color: #64748b; font-weight: 500; margin-left: 6px; }
+.funnel-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,.04); overflow: hidden; }
+.funnel-fill { height: 100%; border-radius: 999px; transition: width .6s var(--ease); }
+
+/* Activity feed — timeline */
+.feed { position: relative; display: flex; flex-direction: column; }
+.feed-item {
+    position: relative; display: flex; gap: 14px;
+    padding: 13px 0; border-bottom: 1px solid rgba(255,255,255,.04);
+}
+.feed-item:last-child { border-bottom: none; }
+.feed-avatar {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: 700; color: #fff;
+    position: relative;
+}
+.feed-badge {
+    position: absolute; right: -3px; bottom: -3px;
+    width: 16px; height: 16px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; background: var(--surf); border: 2px solid var(--surf);
+}
+.feed-body { flex: 1; min-width: 0; }
+.feed-line { font-size: 12.5px; color: #cbd5e1; line-height: 1.5; }
+.feed-line b { color: #f1f5f9; font-weight: 700; }
+.feed-line .type { color: #7dd3fc; font-weight: 600; }
+.feed-time { font-size: 10.5px; color: #64748b; margin-top: 3px; }
+
+@media (max-width: 1100px) {
+    .dash-grid { grid-template-columns: 1fr; }
+    .exec-strip { grid-template-columns: repeat(2, 1fr); }
+    .exec-cell:nth-child(3) { border-left: none; }
+}
+
 /* ── Sales Pipeline Kanban ────────────────────────────── */
 .kb-board {
     display: grid !important;
@@ -453,7 +716,7 @@ section[data-testid="stSidebar"] .stButton button:hover {
 .kb-prob-bar     { height: 4px; background: rgba(255,255,255,.07); border-radius: 4px; overflow: hidden; margin-bottom: 5px; }
 .kb-prob-fill    { height: 100%; border-radius: 4px; }
 .kb-prob-label   { font-size: 10.5px; color: var(--muted); }
-.kb-closed-badge { font-size: 11px; color: #34d399; font-weight: 600; }
+.kb-closed-badge { font-size: 11px; color: #34d399; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
 .kb-empty        { font-size: 11.5px; color: var(--dim); text-align: center; padding: 20px 0; }
 
 /* ── Tables ───────────────────────────────────────────── */
@@ -551,45 +814,59 @@ section[data-testid="stSidebar"] .stButton button:hover {
     height: calc(100vh - 180px);
     min-height: 400px;
 }
-/* Quick-action chip buttons (st.button rendered as pills) */
-div[data-testid="stHorizontalBlock"] div[data-testid="stButton"] button {
-    background: rgba(244,114,182,.07) !important;
-    border: 1px solid rgba(244,114,182,.18) !important;
-    border-radius: 20px !important;
-    padding: 5px 10px !important;
-    font-size: 12px !important;
-    color: #f9a8d4 !important;
-    font-weight: 500 !important;
-    font-family: 'Inter', sans-serif !important;
-    transition: all .15s !important;
-    white-space: nowrap !important;
-    box-shadow: none !important;
-    width: 100% !important;
+/* Quick-action chips (HTML anchors with Lucide icons) */
+.qa-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
 }
-div[data-testid="stHorizontalBlock"] div[data-testid="stButton"] button:hover {
-    background: rgba(244,114,182,.16) !important;
-    border-color: rgba(244,114,182,.35) !important;
-    color: #fff !important;
+.qa-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(244,114,182,.07);
+    border: 1px solid rgba(244,114,182,.18);
+    border-radius: 20px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    color: #f9a8d4;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease);
 }
+.qa-chip .lucide { stroke: #f9a8d4; }
+.qa-chip:hover {
+    background: rgba(244,114,182,.16);
+    border-color: rgba(244,114,182,.35);
+    color: #fff;
+}
+.qa-chip:hover .lucide { stroke: #fff; }
 
 /* ── Copy / source pills ──────────────────────────────── */
 .copy-btn {
     background:rgba(244,114,182,.07);
     border:1px solid rgba(244,114,182,.18);
-    border-radius:6px; padding:3px 10px;
+    border-radius:6px; padding:4px 10px;
     font-size:11px; color:#f9a8d4;
     cursor:pointer; font-family:'Inter',sans-serif;
     transition:all .15s;
 }
+.copy-btn .lucide { stroke:#f9a8d4; }
 .copy-btn:hover { background:rgba(244,114,182,.18); color:#fff; }
+.copy-btn:hover .lucide { stroke:#fff; }
 .src-pill {
-    display:inline-block;
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
     background:rgba(56,189,248,.08);
     border:1px solid rgba(56,189,248,.18);
-    border-radius:12px; padding:2px 10px;
+    border-radius:12px; padding:3px 10px;
     font-size:10.5px; color:#7dd3fc;
     margin:3px 4px 0 0;
 }
+.src-pill .lucide { stroke:#7dd3fc; }
 
 /* ── FAB — rendered as <a> tag so click = plain browser navigation ── */
 #sn-fab {
@@ -728,7 +1005,11 @@ def get_engine():
 def get_llm():
     return ChatOpenAI(model="gpt-4o-mini", temperature=0.2)
 
+@st.cache_data(ttl=60, show_spinner=False)
 def read_query(query: str, params: dict | None = None) -> pd.DataFrame:
+    """Cached read. Repeated identical reads within the TTL are served from
+    memory instead of round-tripping to Neon. Caches are cleared after any
+    write (execute_query) so data stays fresh."""
     try:
         with get_engine().connect() as conn:
             return pd.read_sql(text(query), conn, params=params)
@@ -738,57 +1019,44 @@ def read_query(query: str, params: dict | None = None) -> pd.DataFrame:
 def execute_query(query: str, params: dict | None = None) -> None:
     with get_engine().begin() as conn:
         conn.execute(text(query), params or {})
-
-def get_count(table_name: str) -> int:
-    df = read_query(f"SELECT COUNT(*) AS count FROM {table_name}")
-    return 0 if df.empty else int(df.iloc[0]["count"])
+    # Writes invalidate cached reads + metrics so the UI reflects new data.
+    read_query.clear()
+    get_metrics.clear()
 
 # ─────────────────────────────────────────────────────────────────────────────
-# METRICS  (backend — untouched)
+# METRICS — one cached aggregate query instead of 4 full-table scans per rerun
 # ─────────────────────────────────────────────────────────────────────────────
-def get_pipeline_value() -> float:
-    # Aggregate in the DB (1 value) instead of pulling ~50k rows over the network.
-    df = read_query("SELECT COALESCE(SUM(value), 0) AS total FROM deals WHERE stage = 'open'")
-    return 0.0 if df.empty else float(df.iloc[0]["total"])
-
-def get_closed_deals_value_and_count():
-    df = read_query(
-        "SELECT COALESCE(SUM(value), 0) AS total, COUNT(*) AS cnt "
-        "FROM deals WHERE stage IN ('Closed Won','won','closed')"
-    )
-    if df.empty:
-        return 0.0, 0
-    return float(df.iloc[0]["total"]), int(df.iloc[0]["cnt"])
-
-@st.cache_data(ttl=60)
-def load_top_metrics() -> dict:
-    # One round-trip for all headline metrics, cached for 60s so Streamlit reruns
-    # (which re-execute the whole script) don't re-query the cloud DB every time.
+@st.cache_data(ttl=60, show_spinner=False)
+def get_metrics() -> dict:
+    """All dashboard headline numbers in a single aggregate round-trip.
+    Replaces COUNT(*) + two large SELECTs (~80k rows) that previously ran on
+    every script rerun. Aggregation happens in Postgres; one row comes back."""
     df = read_query("""
         SELECT
-            (SELECT COUNT(*) FROM leads) AS total_leads,
-            (SELECT COUNT(*) FROM deals) AS total_deals,
-            (SELECT COALESCE(SUM(value),0) FROM deals WHERE stage='open') AS pipeline_val,
-            (SELECT COALESCE(SUM(value),0) FROM deals WHERE stage IN ('Closed Won','won','closed')) AS total_revenue,
-            (SELECT COUNT(*) FROM deals WHERE stage IN ('Closed Won','won','closed')) AS closed_deals
+          (SELECT COUNT(*) FROM leads) AS leads,
+          (SELECT COUNT(*) FROM deals) AS deals,
+          SUM(CASE WHEN stage IN ('Closed Won','won','closed') THEN COALESCE(value,0) ELSE 0 END) AS won_value,
+          SUM(CASE WHEN stage IN ('Closed Won','won','closed') THEN 1 ELSE 0 END)                 AS won_count,
+          SUM(CASE WHEN stage = 'open' THEN COALESCE(value,0) ELSE 0 END)                          AS open_value
+        FROM deals
     """)
     if df.empty:
-        return {"total_leads": 0, "total_deals": 0, "pipeline_val": 0.0, "total_revenue": 0.0, "closed_deals": 0}
+        return {"leads": 0, "deals": 0, "won_value": 0.0, "won_count": 0, "open_value": 0.0}
     r = df.iloc[0]
     return {
-        "total_leads":   int(r["total_leads"]),
-        "total_deals":   int(r["total_deals"]),
-        "pipeline_val":  float(r["pipeline_val"]),
-        "total_revenue": float(r["total_revenue"]),
-        "closed_deals":  int(r["closed_deals"]),
+        "leads":      int(r["leads"] or 0),
+        "deals":      int(r["deals"] or 0),
+        "won_value":  float(r["won_value"] or 0),
+        "won_count":  int(r["won_count"] or 0),
+        "open_value": float(r["open_value"] or 0),
     }
 
-_m = load_top_metrics()
-total_leads      = _m["total_leads"]
-total_deals      = _m["total_deals"]
-total_revenue    = _m["total_revenue"]
-closed_deals     = _m["closed_deals"]
-pipeline_val     = _m["pipeline_val"]
+_m              = get_metrics()
+total_leads      = _m["leads"]
+total_deals      = _m["deals"]
+total_revenue    = _m["won_value"]
+closed_deals     = _m["won_count"]
+pipeline_val     = _m["open_value"]
 conversion_rate  = (closed_deals / total_deals * 100) if total_deals > 0 else 24.5
 active_reps      = 8
 mrr              = total_revenue * 0.15
@@ -812,24 +1080,41 @@ if st.query_params.get("fab_nav") == "ai":
     st.session_state.page = "AI Assistant"
     st.rerun()
 
+# ── Refresh-data signal (?do=refresh) ─────────────────────────────────────────
+# Sidebar navigation is handled in-process by st.radio (fast, no full reload),
+# so there is no ?nav= handler anymore.
+if st.query_params.get("do") == "refresh":
+    st.query_params.clear()
+    st.cache_data.clear()       # invalidate cached reads + metrics
+    st.cache_resource.clear()   # rebuild engine/LLM
+    st.rerun()
+
+# ── Quick-action signal (?ask=<prompt>) → feed into the chat pipeline ──────────
+_ask = st.query_params.get("ask")
+if _ask:
+    st.query_params.clear()
+    st.session_state.page = "AI Assistant"
+    st.session_state["_chip_prompt"] = _ask
+    st.rerun()
+
 # ─────────────────────────────────────────────────────────────────────────────
 # SIDEBAR
 # ─────────────────────────────────────────────────────────────────────────────
 NAV_ITEMS = [
-    ("Dashboard",        "📊"),
-    ("AI Assistant",     "🤖"),
-    ("Sales Pipeline",   "📈"),
-    ("Leads & Contacts", "👤"),
-    ("Analytics",        "📉"),
-    ("Team",             "👥"),
-    ("Integrations",     "🔌"),
-    ("Settings",         "⚙️"),
+    ("Dashboard",        "layout-dashboard"),
+    ("AI Assistant",     "bot"),
+    ("Sales Pipeline",   "square-kanban"),
+    ("Leads & Contacts", "users"),
+    ("Analytics",        "trending-up"),
+    ("Team",             "users-round"),
+    ("Integrations",     "plug"),
+    ("Settings",         "settings"),
 ]
 
 with st.sidebar:
     st.markdown(
         '<div class="sb-brand">'
-        '<div class="sb-wordmark">⚡ SalesNova</div>'
+        f'<div class="sb-wordmark">{icon("sparkles", 24, stroke="#f472b6")}<span>SalesNova</span></div>'
         '<div class="sb-tagline">AI-Powered CRM Platform</div>'
         '</div>',
         unsafe_allow_html=True,
@@ -837,21 +1122,33 @@ with st.sidebar:
 
     st.markdown('<div class="sb-section">Main Menu</div>', unsafe_allow_html=True)
 
-    nav_labels = [f"{icon}  {label}" for label, icon in NAV_ITEMS]
-    current_label = next(
-        (f"{icon}  {label}" for label, icon in NAV_ITEMS if label == st.session_state.page),
-        nav_labels[0],
-    )
+    # Per-item Lucide icons injected as CSS background data-URIs, mapped by the
+    # radio label order. This lets us keep st.radio's fast IN-PROCESS rerun
+    # (no full-page reload) while still showing professional icons.
+    _icon_rules = []
+    for _i, (_label, _ic) in enumerate(NAV_ITEMS, start=1):
+        _svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" '
+            'viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round">' + _LUCIDE.get(_ic, "") + '</svg>'
+        )
+        _uri = "data:image/svg+xml," + urllib.parse.quote(_svg, safe="")
+        _icon_rules.append(
+            f'section[data-testid="stSidebar"] .stRadio > div > label:nth-of-type({_i})::before'
+            f'{{background-image:url("{_uri}")}}'
+        )
+    st.markdown("<style>" + "".join(_icon_rules) + "</style>", unsafe_allow_html=True)
+
+    # st.radio drives navigation in-process (fast). Labels are page names; the
+    # icons come from the CSS above.
+    page_names = [label for label, _ in NAV_ITEMS]
+    current = st.session_state.page if st.session_state.page in page_names else page_names[0]
     selected = st.radio(
-        "nav",
-        nav_labels,
-        index=nav_labels.index(current_label),
-        label_visibility="collapsed",
-        key="sidebar_nav",
+        "nav", page_names, index=page_names.index(current),
+        label_visibility="collapsed", key="sidebar_nav",
     )
-    selected_page = selected.split("  ", 1)[1] if "  " in selected else selected
-    if selected_page != st.session_state.page:
-        st.session_state.page = selected_page
+    if selected != st.session_state.page:
+        st.session_state.page = selected
         st.rerun()
 
     st.markdown(
@@ -861,9 +1158,11 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    if st.button("↺  Refresh Data", use_container_width=True, key="refresh_btn"):
-        st.cache_resource.clear()
-        st.rerun()
+    st.markdown(
+        f'<a class="sb-refresh" href="?do=refresh" target="_self">'
+        f'{icon("rotate-cw", 15)}<span>Refresh Data</span></a>',
+        unsafe_allow_html=True,
+    )
 
 # ─────────────────────────────────────────────────────────────────────────────
 # AGENT LOGIC  (backend — untouched)
@@ -933,17 +1232,17 @@ def get_memory_context() -> str:
 
 NON_CRM_RESPONSES = {
     "greeting": (
-        "👋 **Welcome to SalesNova AI Assistant!**\n\n"
+        "**Welcome to SalesNova AI Assistant!**\n\n"
         "I'm your intelligent CRM co-pilot. Here's what I can do:\n\n"
-        "**🔍 Search & Lookup**\n"
+        "**Search & Lookup**\n"
         "- `search Shahad` · `find lead FutureTech` · `show lead 100027` · `lookup lead Ruba`\n\n"
-        "**➕ Create Records**\n"
+        "**Create Records**\n"
         "- `add Shahad from FutureTech` · `create lead John at Acme budget 50000`\n\n"
-        "**✏️ Update Records**\n"
+        "**Update Records**\n"
         "- `update lead 100027 to qualified` · `move deal 5 to Proposal`\n\n"
-        "**📋 Tasks & Activities**\n"
+        "**Tasks & Activities**\n"
         "- `create task for lead 100026 due tomorrow` · `log a call with lead 100027`\n\n"
-        "**📊 Reports & Summaries**\n"
+        "**Reports & Summaries**\n"
         "- `show pipeline summary` · `activity summary for lead 100026`\n\n"
         "What would you like to do?"
     ),
@@ -1050,7 +1349,7 @@ def handle_write_preview(user_message: str) -> str:
             WHERE leads.id=:id
         """, {"id": lead_id})
         if df.empty:
-            return f"❌ Lead ID {lead_id} not found."
+            return f"Lead ID {lead_id} not found."
         r = df.iloc[0]
         st.session_state["pending_write"] = {
             "type": "update_lead_status",
@@ -1059,7 +1358,7 @@ def handle_write_preview(user_message: str) -> str:
             "old_status": r["status"],
         }
         return (
-            f"📋 **Review — Update Lead Status**\n\n"
+            f"**Review — Update Lead Status**\n\n"
             f"- **Lead ID:** {lead_id}\n"
             f"- **Contact:** {r['contact_name']}\n"
             f"- **Company:** {r['company_name']}\n"
@@ -1080,7 +1379,7 @@ def handle_write_preview(user_message: str) -> str:
             WHERE deals.id=:id
         """, {"id": deal_id})
         if df.empty:
-            return f"❌ Deal ID {deal_id} not found."
+            return f"Deal ID {deal_id} not found."
         r = df.iloc[0]
         st.session_state["pending_write"] = {
             "type": "update_deal_stage",
@@ -1089,7 +1388,7 @@ def handle_write_preview(user_message: str) -> str:
             "old_stage": r["stage"],
         }
         return (
-            f"📋 **Review — Update Deal Stage**\n\n"
+            f"**Review — Update Deal Stage**\n\n"
             f"- **Deal ID:** {deal_id}\n"
             f"- **Company:** {r['company_name']}\n"
             f"- **Value:** ${float(r['value']):,.0f}\n"
@@ -1124,7 +1423,7 @@ def handle_write_preview(user_message: str) -> str:
             WHERE leads.id=:id
         """, {"id": lead_id})
         if df.empty:
-            return f"❌ Lead ID {lead_id} not found."
+            return f"Lead ID {lead_id} not found."
         r = df.iloc[0]
         st.session_state["pending_write"] = {
             "type": "create_task",
@@ -1133,7 +1432,7 @@ def handle_write_preview(user_message: str) -> str:
             "due_date": due_date,
         }
         return (
-            f"📋 **Review — Create Task**\n\n"
+            f"**Review — Create Task**\n\n"
             f"- **Lead ID:** {lead_id}\n"
             f"- **Contact:** {r['contact_name']}\n"
             f"- **Company:** {r['company_name']}\n"
@@ -1191,7 +1490,7 @@ def handle_write_preview(user_message: str) -> str:
             WHERE leads.id=:id
         """, {"id": lead_id})
         if df.empty:
-            return f"❌ Lead ID {lead_id} not found."
+            return f"Lead ID {lead_id} not found."
         r = df.iloc[0]
         st.session_state["pending_write"] = {
             "type": "log_activity",
@@ -1200,7 +1499,7 @@ def handle_write_preview(user_message: str) -> str:
             "note": note,
         }
         return (
-            f"📋 **Review — Log Activity**\n\n"
+            f"**Review — Log Activity**\n\n"
             f"- **Lead ID:** {lead_id}\n"
             f"- **Contact:** {r['contact_name']}\n"
             f"- **Company:** {r['company_name']}\n"
@@ -1229,7 +1528,7 @@ def handle_write_preview(user_message: str) -> str:
         }
         budget_line = f"\n- **Budget:** ${budget:,}" if budget else ""
         return (
-            f"📋 **Review — Create Lead**\n\n"
+            f"**Review — Create Lead**\n\n"
             f"- **Contact:** {contact_name}\n"
             f"- **Company:** {company_name}"
             f"{budget_line}\n"
@@ -1267,10 +1566,10 @@ def execute_pending_write() -> str:
         except Exception:
             pass
         return (
-            f"✅ **Lead updated successfully.**\n\n"
+            f"**Lead updated successfully.**\n\n"
             f"- **Lead ID:** {lead_id}\n"
             f"- **Status:** {old_status} → **{new_status}**\n\n"
-            f"💡 *Next action:* Log a follow-up activity or create a task for this lead."
+            f"*Next action:* Log a follow-up activity or create a task for this lead."
         )
 
     if op == "update_deal_stage":
@@ -1279,10 +1578,10 @@ def execute_pending_write() -> str:
         old_stage = pending["old_stage"]
         execute_query("UPDATE deals SET stage=:s WHERE id=:id", {"s": new_stage, "id": deal_id})
         return (
-            f"✅ **Deal stage updated.**\n\n"
+            f"**Deal stage updated.**\n\n"
             f"- **Deal ID:** {deal_id}\n"
             f"- **Stage:** {old_stage} → **{new_stage}**\n\n"
-            f"💡 *Next action:* Create a follow-up task to keep momentum."
+            f"*Next action:* Create a follow-up task to keep momentum."
         )
 
     if op == "create_task":
@@ -1296,13 +1595,13 @@ def execute_pending_write() -> str:
         df = read_query("SELECT id FROM tasks WHERE lead_id=:id ORDER BY id DESC LIMIT 1", {"id": lead_id})
         task_id = int(df.iloc[0]["id"]) if not df.empty else "—"
         return (
-            f"✅ **Task created successfully.**\n\n"
+            f"**Task created successfully.**\n\n"
             f"- **Task ID:** {task_id}\n"
             f"- **Lead ID:** {lead_id}\n"
             f"- **Title:** {title}\n"
             f"- **Due Date:** {due_date}\n"
             f"- **Status:** Pending\n\n"
-            f"💡 *Next action:* Check `tasks` to view all pending follow-ups."
+            f"*Next action:* Check `tasks` to view all pending follow-ups."
         )
 
     if op == "log_activity":
@@ -1317,12 +1616,12 @@ def execute_pending_write() -> str:
         df = read_query("SELECT id FROM activities WHERE lead_id=:id ORDER BY id DESC LIMIT 1", {"id": lead_id})
         act_id = int(df.iloc[0]["id"]) if not df.empty else "—"
         return (
-            f"✅ **Activity logged.**\n\n"
+            f"**Activity logged.**\n\n"
             f"- **Activity ID:** {act_id}\n"
             f"- **Lead ID:** {lead_id}\n"
             f"- **Type:** {act_type}\n"
             f"- **Note:** {note}\n\n"
-            f"💡 *Next action:* Type `activities` to view the full activity history."
+            f"*Next action:* Type `activities` to view the full activity history."
         )
 
     if op == "send_email":
@@ -1379,7 +1678,7 @@ def execute_pending_write() -> str:
         df_ex = read_query("SELECT id FROM leads WHERE contact_id=:cid", {"cid": contact_id})
         if not df_ex.empty:
             return (
-                f"⚠️ **Lead already exists.**\n\n"
+                f"**Lead already exists.**\n\n"
                 f"- **Existing Lead ID:** {int(df_ex.iloc[0]['id'])}\n"
                 f"- **Contact:** {contact_name} · **Company:** {company_name}\n\n"
                 f"Use `update lead {int(df_ex.iloc[0]['id'])} to <status>` to update it."
@@ -1391,18 +1690,18 @@ def execute_pending_write() -> str:
         df_new = read_query("SELECT id FROM leads WHERE contact_id=:cid ORDER BY id DESC LIMIT 1", {"cid": contact_id})
         lead_id = int(df_new.iloc[0]["id"]) if not df_new.empty else "—"
         return (
-            f"✅ **Lead created successfully.**\n\n"
+            f"**Lead created successfully.**\n\n"
             f"- **Lead ID:** {lead_id}\n"
             f"- **Contact:** {contact_name}\n"
             f"- **Company:** {company_name}\n"
             f"- **Status:** New\n\n"
-            f"💡 *Next action:* Type `create task for lead {lead_id} due tomorrow` to schedule a follow-up."
+            f"*Next action:* Type `create task for lead {lead_id} due tomorrow` to schedule a follow-up."
         )
 
     if op == "llm_write":
-        return "✅ Operation processed."
+        return "Operation processed."
 
-    return "✅ Done."
+    return "Done."
 
 
 def handle_delete(user_message: str) -> str:
@@ -1414,17 +1713,17 @@ def handle_delete(user_message: str) -> str:
             if df.empty: return "No deals found to delete."
             deal_id = int(df.iloc[0]["id"])
             st.session_state["pending_write"] = {"type": "delete_deal", "deal_id": deal_id}
-            return f"⚠️ **Confirm deletion of Deal ID {deal_id}?**\n\nType **yes** to permanently delete or **cancel** to abort."
+            return f"**Confirm deletion of Deal ID {deal_id}?**\n\nType **yes** to permanently delete or **cancel** to abort."
         ids = re.findall(r'\b\d+\b', msg)
         if ids:
             st.session_state["pending_write"] = {"type": "delete_deal", "deal_id": int(ids[0])}
-            return f"⚠️ **Confirm deletion of Deal ID {ids[0]}?**\n\nType **yes** to permanently delete or **cancel** to abort."
+            return f"**Confirm deletion of Deal ID {ids[0]}?**\n\nType **yes** to permanently delete or **cancel** to abort."
         return "Please specify which deal to delete — e.g. `delete deal ID 123`."
     if "lead" in msg:
         ids = re.findall(r'\b\d+\b', msg)
         if ids:
             st.session_state["pending_write"] = {"type": "delete_lead", "lead_id": int(ids[0])}
-            return f"⚠️ **Confirm deletion of Lead ID {ids[0]}?**\n\nType **yes** to permanently delete or **cancel** to abort."
+            return f"**Confirm deletion of Lead ID {ids[0]}?**\n\nType **yes** to permanently delete or **cancel** to abort."
         return "Please specify which lead to delete — e.g. `delete lead ID 123`."
     return "Please specify what to delete — a deal or a lead, with its ID."
 
@@ -1438,12 +1737,12 @@ def handle_confirm(user_message: str) -> str:
             deal_id = pending["deal_id"]
             st.session_state.pop("pending_write", None)
             execute_query("DELETE FROM deals WHERE id=:id", {"id": deal_id})
-            return f"✅ Deal ID {deal_id} permanently deleted."
+            return f"Deal ID {deal_id} permanently deleted."
         if op == "delete_lead":
             lead_id = pending["lead_id"]
             st.session_state.pop("pending_write", None)
             execute_query("DELETE FROM leads WHERE id=:id", {"id": lead_id})
-            return f"✅ Lead ID {lead_id} permanently deleted."
+            return f"Lead ID {lead_id} permanently deleted."
         return execute_pending_write()
     # Legacy pending_action
     pending_action = st.session_state.get("pending_action")
@@ -1451,43 +1750,43 @@ def handle_confirm(user_message: str) -> str:
         deal_id = pending_action["deal_id"]
         execute_query("DELETE FROM deals WHERE id=:id", {"id": deal_id})
         st.session_state["pending_action"] = None
-        return f"✅ Deal ID {deal_id} permanently deleted."
+        return f"Deal ID {deal_id} permanently deleted."
     return "Nothing pending to confirm. What would you like to do?"
 
 def format_agent_result(result: dict) -> str:
     if not isinstance(result, dict): return str(result)
     if result.get("status") == "validation_error":
-        return "⚠️ **Validation failed:**\n\n" + "\n".join(f"- {e}" for e in result.get("errors", []))
+        return "**Validation failed:**\n\n" + "\n".join(f"- {e}" for e in result.get("errors", []))
     if result.get("status") == "clarification_needed":
-        return f"🤔 **Clarification needed.**\n\n{result.get('message', '')}"
-    if result.get("error"): return f"❌ **Error:** {result['error']}"
+        return f"**Clarification needed.**\n\n{result.get('message', '')}"
+    if result.get("error"): return f"**Error:** {result['error']}"
     if "task_id" in result:
-        return (f"✅ **Follow-up task created.**\n\n"
+        return (f"**Follow-up task created.**\n\n"
                 f"- **Task ID:** {result.get('task_id')}\n- **Lead ID:** {result.get('lead_id')}\n"
                 f"- **Title:** {result.get('title')}\n- **Due:** {result.get('due_date')}")
     if "activity_id" in result:
-        return (f"✅ **Activity logged.**\n\n"
+        return (f"**Activity logged.**\n\n"
                 f"- **Lead ID:** {result.get('lead_id')}\n- **Type:** {result.get('activity_type')}\n"
                 f"- **Note:** {result.get('note')}")
     if "deal_id" in result:
         action = "created" if result.get("created") else "updated"
-        return (f"✅ **Deal {action}.**\n\n"
+        return (f"**Deal {action}.**\n\n"
                 f"- **Deal ID:** {result.get('deal_id')}\n- **Stage:** {result.get('stage')}\n"
                 f"- **Value:** {result.get('value')}")
     if "old_status" in result:
-        return (f"✅ **Lead status updated.**\n\n"
+        return (f"**Lead status updated.**\n\n"
                 f"- **Lead ID:** {result.get('lead_id')}\n"
                 f"- **{result.get('old_status')} → {result.get('new_status')}**")
     if result.get("created") is True and "lead_id" in result:
-        return (f"✅ **Lead created.**\n\n"
+        return (f"**Lead created.**\n\n"
                 f"- **Lead ID:** {result.get('lead_id')}\n- **Status:** {result.get('status', 'new')}")
     if result.get("created") is False and "lead_id" in result:
-        return (f"⚠️ **Lead already exists.**\n\n{result.get('message', '')}\n\n"
+        return (f"**Lead already exists.**\n\n{result.get('message', '')}\n\n"
                 f"- **Existing Lead ID:** {result.get('lead_id')}")
     if result.get("updated") is False:
-        return f"❌ {result.get('message', 'Record not found.')}"
+        return f"{result.get('message', 'Record not found.')}"
     lines = [f"- **{k.replace('_',' ').title()}:** {v}" for k, v in result.items()]
-    return "✅ **Action completed.**\n\n" + "\n".join(lines)
+    return "**Action completed.**\n\n" + "\n".join(lines)
 
 def format_deal_row(r) -> str:
     return (f"- **Deal ID:** {r['id']}\n- **Company:** {r['company_name']}\n"
@@ -1505,7 +1804,7 @@ def _fetch_lead_full(lead_id: int) -> str:
         WHERE leads.id=:id
     """, {"id": lead_id})
     if df.empty:
-        return f"❌ Lead ID {lead_id} not found."
+        return f"Lead ID {lead_id} not found."
     r = df.iloc[0]
     st.session_state["last_lead_id"] = lead_id
     # tasks count
@@ -1515,7 +1814,7 @@ def _fetch_lead_full(lead_id: int) -> str:
     df_a = read_query("SELECT COUNT(*) AS c FROM activities WHERE lead_id=:id", {"id": lead_id})
     act_count = int(df_a.iloc[0]["c"]) if not df_a.empty else 0
     return (
-        f"👤 **Lead ID {lead_id}**\n\n"
+        f"**Lead ID {lead_id}**\n\n"
         f"- **Contact:** {r['contact_name']}\n"
         f"- **Email:** {r.get('email') or '—'}\n"
         f"- **Company:** {r['company_name']}\n"
@@ -1524,7 +1823,7 @@ def _fetch_lead_full(lead_id: int) -> str:
         f"- **Owner:** {r['owner']}\n"
         f"- **Created:** {str(r['created_at'])[:10]}\n"
         f"- **Tasks:** {task_count} · **Activities:** {act_count}\n\n"
-        f"💡 Type **activities**, **tasks**, or **deals** to dig deeper."
+        f"Type **activities**, **tasks**, or **deals** to dig deeper."
     )
 
 
@@ -1545,7 +1844,7 @@ def _search_leads_by_name(search_text: str) -> str:
         ORDER BY leads.id DESC LIMIT 10
     """, {"q": f"%{search_text.lower()}%"})
     if df.empty:
-        return f"❌ No leads found matching **{search_text}**.\n\nTip: try `search FutureTech` or `show lead 100027`."
+        return f"No leads found matching **{search_text}**.\n\nTip: try `search FutureTech` or `show lead 100027`."
     if len(df) == 1:
         return _fetch_lead_full(int(df.iloc[0]["id"]))
     st.session_state["last_lead_id"] = int(df.iloc[0]["id"])
@@ -1555,8 +1854,8 @@ def _search_leads_by_name(search_text: str) -> str:
             f"- **Lead {r['id']}** · {r['contact_name']} @ {r['company_name']} · "
             f"Status: `{r['status']}` · Owner: {r['owner']}"
         )
-    return f"👤 **{len(df)} leads found for '{search_text}':**\n\n" + "\n".join(rows) + \
-           f"\n\n💡 Type `show lead <ID>` to see full details."
+    return f"**{len(df)} leads found for '{search_text}':**\n\n" + "\n".join(rows) + \
+           f"\n\nType `show lead <ID>` to see full details."
 
 
 def handle_direct_db(user_message: str) -> str:
@@ -1593,7 +1892,7 @@ def handle_direct_db(user_message: str) -> str:
             if df.empty:
                 return f"No stage history found for Lead ID {lead_id}."
             rows = "\n".join(f"- {r['old_status']} → **{r['new_status']}** · {str(r['changed_at'])[:10]}" for _,r in df.iterrows())
-            return f"📊 **Stage History for Lead {lead_id}:**\n\n{rows}"
+            return f"**Stage History for Lead {lead_id}:**\n\n{rows}"
         except Exception:
             return f"Stage history table not available. Update a lead status to start tracking."
 
@@ -1610,7 +1909,7 @@ def handle_direct_db(user_message: str) -> str:
         if df.empty:
             return f"No activities found for Lead ID {lead_id}."
         rows = "\n".join(f"- **{r['activity_type']}** · {r['note']} _({str(r['created_at'])[:10]})_" for _,r in df.iterrows())
-        return f"📋 **Activity History — Lead {lead_id}** ({len(df)} records):\n\n{rows}"
+        return f"**Activity History — Lead {lead_id}** ({len(df)} records):\n\n{rows}"
 
     # ── Tasks ──────────────────────────────────────────────────────────────────
     if "task" in msg:
@@ -1625,7 +1924,7 @@ def handle_direct_db(user_message: str) -> str:
         if df.empty:
             return f"No tasks found for Lead ID {lead_id}."
         rows = "\n".join(f"- **[{r['id']}]** {r['title']} · `{r['status']}` · due: {str(r.get('due_date','—'))[:10]}" for _,r in df.iterrows())
-        return f"✅ **Tasks — Lead {lead_id}** ({len(df)} records):\n\n{rows}"
+        return f"**Tasks — Lead {lead_id}** ({len(df)} records):\n\n{rows}"
 
     # ── Notes ─────────────────────────────────────────────────────────────────
     if "note" in msg:
@@ -1640,7 +1939,7 @@ def handle_direct_db(user_message: str) -> str:
         if df.empty:
             return f"No notes found for Lead ID {lead_id}."
         rows = "\n".join(f"- {r['note']} _({str(r['created_at'])[:10]})_" for _,r in df.iterrows())
-        return f"📝 **Notes — Lead {lead_id}:**\n\n{rows}"
+        return f"**Notes — Lead {lead_id}:**\n\n{rows}"
 
     # ── Deal lookup ────────────────────────────────────────────────────────────
     deal_query = """
@@ -1653,16 +1952,16 @@ def handle_direct_db(user_message: str) -> str:
     if deal_id_m:
         deal_id = int(deal_id_m.group(1))
         df = read_query(deal_query + " WHERE deals.id=:id", {"id": deal_id})
-        return f"📋 **Deal {deal_id}:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else f"❌ Deal ID {deal_id} not found."
+        return f"**Deal {deal_id}:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else f"Deal ID {deal_id} not found."
     if "last deal"    in msg:
         df = read_query(deal_query + " ORDER BY deals.id DESC LIMIT 1")
-        return f"📋 **Last Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
+        return f"**Last Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
     if "lowest deal"  in msg:
         df = read_query(deal_query + " ORDER BY deals.value ASC LIMIT 1")
-        return f"📋 **Lowest Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
+        return f"**Lowest Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
     if "highest deal" in msg:
         df = read_query(deal_query + " ORDER BY deals.value DESC LIMIT 1")
-        return f"📋 **Highest Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
+        return f"**Highest Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
 
     # ── Context-aware follow-up (last_lead_id) ─────────────────────────────────
     last_lead_id = st.session_state.get("last_lead_id")
@@ -1670,7 +1969,7 @@ def handle_direct_db(user_message: str) -> str:
         df = read_query("SELECT id,value,stage,expected_close_date FROM deals WHERE lead_id=:id ORDER BY id DESC LIMIT 10", {"id": last_lead_id})
         if df.empty: return f"No deals for Lead ID {last_lead_id}."
         rows = "\n".join(f"- Deal {r['id']}: ${float(r['value']):,.0f} — {r['stage']}" for _,r in df.iterrows())
-        return f"💼 **Deals for Lead {last_lead_id}:**\n\n{rows}"
+        return f"**Deals for Lead {last_lead_id}:**\n\n{rows}"
 
     return (
         "I didn't find a specific record to show. Try:\n"
@@ -1764,24 +2063,30 @@ def render_copy_button(text: str, key: str) -> None:
     safe = text.replace("\\","\\\\").replace("`","\\`").replace("$","\\$").replace('"','\\"')
     html = (
         '<div style="display:flex;justify-content:flex-end;margin-top:6px;">'
-        '<button class="copy-btn" id="cpb_' + key + '" '
+        f'<button class="copy-btn" id="cpb_{key}" '
+        'style="display:inline-flex;align-items:center;gap:6px;" '
         'onclick="navigator.clipboard.writeText(`' + safe + '`).then(()=>{'
-        "var b=document.getElementById('cpb_" + key + "');"
-        "var o=b.textContent;b.textContent='✓ Copied';b.style.color='#4ade80';"
-        "setTimeout(()=>{b.textContent=o;b.style.color='';},2000);})\">"
-        '📋 Copy</button></div>'
+        f"var b=document.getElementById('lbl_{key}');"
+        "var o=b.textContent;b.textContent='Copied';"
+        "setTimeout(()=>{b.textContent=o;},2000);})\">"
+        f'{icon("copy", 13)}<span id="lbl_{key}">Copy</span></button></div>'
     )
     st.markdown(html, unsafe_allow_html=True)
 
 def render_sources(sources: list[str]) -> None:
     if not sources: return
-    pills = "".join(f'<span class="src-pill">📄 {s}</span>' for s in sources)
+    pills = "".join(
+        f'<span class="src-pill">{icon("file-text", 12)}{s}</span>' for s in sources
+    )
     st.markdown(f'<div style="margin-top:8px">{pills}</div>', unsafe_allow_html=True)
 
 def word_stream(text: str):
-    for word in text.split():
-        yield word + " "
-        time.sleep(0.018)
+    # Stream in small word batches with a tiny delay — keeps the "typing" feel
+    # without adding seconds of artificial latency on long answers.
+    words = text.split()
+    for i in range(0, len(words), 3):
+        yield " ".join(words[i:i + 3]) + " "
+        time.sleep(0.012)
 
 def page_header(title: str, subtitle: str, show_badge: bool = True) -> None:
     now = datetime.now().strftime("%b %d · %H:%M")
@@ -1799,104 +2104,192 @@ def page_header(title: str, subtitle: str, show_badge: bool = True) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: DASHBOARD
 # ─────────────────────────────────────────────────────────────────────────────
-def page_dashboard():
-    import plotly.graph_objects as go
+def _rel_time(ts) -> str:
+    """Humanize a timestamp into '3h ago' / 'Apr 12'."""
+    try:
+        dt = pd.to_datetime(ts)
+        delta = datetime.now() - dt.to_pydatetime().replace(tzinfo=None)
+        secs = delta.total_seconds()
+        if secs < 60:        return "just now"
+        if secs < 3600:      return f"{int(secs//60)}m ago"
+        if secs < 86400:     return f"{int(secs//3600)}h ago"
+        if secs < 604800:    return f"{int(secs//86400)}d ago"
+        return dt.strftime("%b %d")
+    except Exception:
+        return str(ts)[:16]
 
-    page_header("Dashboard", f"{total_leads:,} leads · {total_deals:,} deals · GPT-4o-mini")
-
-    kpis = [
-        ("💰", "Total Revenue",    f"${total_revenue/1_000_000:.1f}M",  "+12.4% MoM"),
-        ("📈", "Pipeline Value",   f"${pipeline_val/1_000_000:.1f}M",   "+8.2%"),
-        ("👤", "Total Leads",      f"{total_leads:,}",                  "+34 this week"),
-        ("🤝", "Deals Closed",     f"{closed_deals:,}",                 "+4 this week"),
-        ("💹", "MRR",              f"${mrr/1_000:.0f}K",                "+15.3%"),
-        ("📊", "Conversion",       f"{conversion_rate:.1f}%",           "+2.1 pts"),
-        ("💼", "Avg Deal Size",    f"${avg_deal_size:,.0f}",            "Active deals"),
-        ("🎯", "Quota Attainment", f"{quota_attainment}%",              "Target: 90%"),
+def _avatar(name: str):
+    """Deterministic initials + gradient color from a name."""
+    name = (name or "?").strip()
+    parts = [p for p in name.split() if p]
+    initials = (parts[0][0] + (parts[-1][0] if len(parts) > 1 else "")).upper() if parts else "?"
+    palette = [
+        ("#f472b6", "#be185d"), ("#38bdf8", "#0284c7"), ("#a78bfa", "#7c3aed"),
+        ("#34d399", "#059669"), ("#fbbf24", "#d97706"), ("#fb7185", "#e11d48"),
     ]
-    html = '<div class="kpi-grid">'
-    for icon, label, val, delta in kpis:
+    c1, c2 = palette[sum(ord(ch) for ch in name) % len(palette)]
+    return initials, f"linear-gradient(135deg,{c1},{c2})"
+
+def page_dashboard():
+    page_header("Dashboard", f"{total_leads:,} leads · {total_deals:,} deals · Live on Neon Postgres")
+
+    # ── Executive metric strip ───────────────────────────────────────────
+    tone_color = {"pink": "#f472b6", "sky": "#38bdf8", "grn": "#34d399", "vio": "#a78bfa"}
+    strip = [
+        ("dollar-sign", "pink", "Total Revenue",   f"${total_revenue/1_000_000:.1f}M", "up",  "+12.4%", "vs last month"),
+        ("trending-up", "sky",  "Pipeline Value",  f"${pipeline_val/1_000_000:.1f}M",  "up",  "+8.2%",  "open deals"),
+        ("handshake",   "grn",  "Deals Closed",    f"{closed_deals:,}",                "up",  "+4",     "this week"),
+        ("target",      "vio",  "Quota Attainment",f"{quota_attainment:.0f}%",         "up",  "+2.1pts","target 90%"),
+    ]
+    html = '<div class="exec-strip">'
+    for ic, tone, label, val, dir_, delta, sub in strip:
+        arrow = "↑" if dir_ == "up" else "↓"
         html += (
-            f'<div class="kpi-card">'
-            f'<div class="kpi-icon-wrap">{icon}</div>'
-            f'<div class="kpi-label">{label}</div>'
-            f'<div class="kpi-value">{val}</div>'
-            f'<div class="kpi-delta">↑ {delta}</div>'
+            f'<div class="exec-cell">'
+            f'<div class="exec-top"><div class="exec-ico {tone}">{icon(ic, 16, stroke=tone_color[tone])}</div>'
+            f'<span class="exec-label">{label}</span></div>'
+            f'<div class="exec-value">{val}</div>'
+            f'<div class="exec-delta {dir_}">{arrow} {delta} <span class="muted">{sub}</span></div>'
             f'</div>'
         )
     html += '</div>'
     st.markdown(html, unsafe_allow_html=True)
 
-    col1, col2 = st.columns(2, gap="medium")
+    # ── Synthetic 12-month revenue series (display only) ──────────────────
     base = total_revenue / 12 if total_revenue > 0 else 45_000
     months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
-    rev_vals = [base * (0.7 + 0.05*i + 0.05*(i%3==0)) for i in range(12)]
-    tgt_vals = [base * 1.1] * 12
+    rev_vals = [base * (0.7 + 0.05*i + 0.05*(i % 3 == 0)) for i in range(12)]
+    target   = base * 1.1
 
-    with col1:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">📈</div>Revenue Trend</div>', unsafe_allow_html=True)
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(x=months, y=rev_vals, name="Revenue",
-            line=dict(color="#38bdf8", width=2.5), fill="tozeroy",
-            fillcolor="rgba(56,189,248,.07)", mode="lines+markers",
-            marker=dict(size=4, color="#38bdf8")))
-        fig.add_trace(go.Scatter(x=months, y=tgt_vals, name="Target",
-            line=dict(color="#f472b6", width=1.5, dash="dash"), mode="lines"))
-        fig.update_layout(
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#64748b", family="Inter", size=11),
-            legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(color="#64748b")),
-            margin=dict(l=0,r=0,t=4,b=0), height=210,
-            xaxis=dict(showgrid=False, color="#334155"),
-            yaxis=dict(showgrid=True, gridcolor="rgba(255,255,255,.04)", color="#334155"),
-        )
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-        st.markdown('</div>', unsafe_allow_html=True)
+    # Build smooth SVG area + line from the series
+    W, H, PAD = 660, 180, 8
+    vmax = max(rev_vals + [target]) * 1.08
+    def _pt(i, v):
+        x = PAD + i * (W - 2 * PAD) / (len(rev_vals) - 1)
+        y = H - PAD - (v / vmax) * (H - 2 * PAD)
+        return x, y
+    pts = [_pt(i, v) for i, v in enumerate(rev_vals)]
+    line_d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    area_d = f"M{pts[0][0]:.1f},{H-PAD} L" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + f" L{pts[-1][0]:.1f},{H-PAD} Z"
+    ty = H - PAD - (target / vmax) * (H - 2 * PAD)
+    dots = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.6" fill="#38bdf8"/>' for x, y in pts)
+    labels = "".join(
+        f'<text x="{_pt(i,0)[0]:.1f}" y="{H-1}" fill="#475569" font-size="9" text-anchor="middle" font-family="Inter">{m}</text>'
+        for i, m in enumerate(months) if i % 2 == 0
+    )
+    rev_svg = f'''<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+      </linearGradient></defs>
+      <line x1="{PAD}" y1="{ty:.1f}" x2="{W-PAD}" y2="{ty:.1f}" stroke="#f472b6" stroke-width="1.2" stroke-dasharray="5 5" opacity="0.55"/>
+      <path d="{area_d}" fill="url(#rg)"/>
+      <path d="{line_d}" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+      {dots}{labels}
+    </svg>'''
 
-    with col2:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">📊</div>Pipeline by Stage</div>', unsafe_allow_html=True)
-        stage_df = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC LIMIT 6")
-        if not stage_df.empty:
-            stages = stage_df["stage"].tolist()
-            counts = stage_df["count"].tolist()
-            colors = ["#1e3a5f","#1a5276","#0e7bbf","#38bdf8","#7dd3fc","#f472b6"][:len(stages)]
-            fig2 = go.Figure(go.Bar(y=stages, x=counts, orientation="h",
-                marker=dict(color=colors, line=dict(width=0)),
-                text=counts, textposition="outside", textfont=dict(color="#64748b", size=11)))
-            fig2.update_layout(
-                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#64748b", family="Inter", size=11),
-                margin=dict(l=0,r=30,t=4,b=0), height=210,
-                xaxis=dict(showgrid=True, gridcolor="rgba(255,255,255,.04)", color="#334155"),
-                yaxis=dict(showgrid=False, color="#64748b"),
+    yoy = (rev_vals[-1] / rev_vals[0] - 1) * 100 if rev_vals[0] else 0
+
+    # ── Pipeline by stage (real data) ────────────────────────────────────
+    stage_df = read_query("SELECT stage, COUNT(*) AS count FROM deals GROUP BY stage ORDER BY count DESC LIMIT 6")
+    nice = {"open": "Open", "negotiation": "Negotiation", "won": "Won", "lost": "Lost",
+            "closed": "Closed", "Closed Won": "Closed Won"}
+    pcolors = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#fb7185", "#f472b6"]
+    funnel_html = ""
+    if not stage_df.empty:
+        total_ct = int(stage_df["count"].sum()) or 1
+        mx = int(stage_df["count"].max()) or 1
+        for i, row in stage_df.reset_index(drop=True).iterrows():
+            name = nice.get(str(row["stage"]), str(row["stage"]).title())
+            ct = int(row["count"])
+            pct = ct / total_ct * 100
+            width = ct / mx * 100
+            col = pcolors[i % len(pcolors)]
+            funnel_html += (
+                f'<div class="funnel-row">'
+                f'<div class="funnel-meta">'
+                f'<span class="funnel-name"><span class="funnel-dot" style="background:{col}"></span>{name}</span>'
+                f'<span class="funnel-count">{ct:,}<small>{pct:.0f}%</small></span>'
+                f'</div>'
+                f'<div class="funnel-track"><div class="funnel-fill" style="width:{width:.1f}%;'
+                f'background:linear-gradient(90deg,{col},{col}aa)"></div></div>'
+                f'</div>'
             )
-            st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.info("No deal data.")
-        st.markdown('</div>', unsafe_allow_html=True)
+    else:
+        funnel_html = '<div style="color:#64748b;font-size:12px;padding:20px 0">No deal data.</div>'
 
-    st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">⚡</div>Recent Activity</div>', unsafe_allow_html=True)
+    # ── Two-column section: Revenue Trend + Pipeline ─────────────────────
+    st.markdown(
+        '<div class="dash-grid">'
+          '<div class="panel">'
+            '<div class="panel-head"><div>'
+              '<div class="panel-eyebrow">Revenue Trend</div>'
+              '<div class="panel-sub">Trailing 12 months · monthly recognized revenue</div>'
+            '</div><span class="panel-tag">FY ' + str(datetime.now().year) + '</span></div>'
+            f'<div class="rev-figure">${total_revenue/1_000_000:.2f}M</div>'
+            '<div class="rev-meta">'
+              f'<span class="growth-pill">↑ {yoy:.1f}%</span>'
+              '<span class="rev-caption">growth across the period</span>'
+            '</div>'
+            f'<div class="rev-chart">{rev_svg}</div>'
+            '<div class="rev-legend">'
+              '<span><i style="background:#38bdf8"></i>Monthly revenue</span>'
+              '<span><i style="background:#f472b6"></i>Target</span>'
+            '</div>'
+          '</div>'
+          '<div class="panel">'
+            '<div class="panel-head"><div>'
+              '<div class="panel-eyebrow">Pipeline by Stage</div>'
+              '<div class="panel-sub">Deal distribution across the funnel</div>'
+            '</div><span class="panel-tag">' + f"{total_deals:,} deals" + '</span></div>'
+            f'<div class="funnel">{funnel_html}</div>'
+          '</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    # ── Recent Activity feed ─────────────────────────────────────────────
     acts = read_query("""
         SELECT activities.activity_type, activities.note, activities.created_at,
                contacts.name AS contact_name
         FROM activities JOIN leads ON activities.lead_id=leads.id
         JOIN contacts ON leads.contact_id=contacts.id
-        ORDER BY activities.created_at DESC LIMIT 6
+        ORDER BY activities.created_at DESC LIMIT 7
     """)
+    type_badge = {
+        "call": "phone", "email": "mail", "meeting": "calendar", "note": "file-text",
+        "task": "check-circle", "deal": "briefcase", "demo": "monitor",
+    }
+    feed_html = ""
     if not acts.empty:
-        rows_html = ""
         for _, r in acts.iterrows():
-            rows_html += (
-                '<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.03);">'
-                '<div style="width:7px;height:7px;border-radius:50%;background:#f472b6;box-shadow:0 0 0 3px rgba(244,114,182,.2);margin-top:5px;flex-shrink:0;"></div>'
-                '<div><div style="font-size:12.5px;color:#cbd5e1;">'
-                f'<b style="color:#f9a8d4">{r["contact_name"]}</b> · {r["activity_type"]} — {r["note"]}'
-                f'</div><div style="font-size:10.5px;color:#475569;margin-top:2px;">{str(r["created_at"])[:16]}</div></div></div>'
+            name = str(r["contact_name"])
+            initials, grad = _avatar(name)
+            atype = str(r["activity_type"] or "").lower()
+            badge = icon(type_badge.get(atype, "file-text"), 10, stroke="#cbd5e1")
+            note = str(r["note"] or "")
+            feed_html += (
+                f'<div class="feed-item">'
+                f'<div class="feed-avatar" style="background:{grad}">{initials}'
+                f'<span class="feed-badge">{badge}</span></div>'
+                f'<div class="feed-body">'
+                f'<div class="feed-line"><b>{name}</b> · <span class="type">{atype or "activity"}</span> — {note}</div>'
+                f'<div class="feed-time">{_rel_time(r["created_at"])}</div>'
+                f'</div></div>'
             )
-        st.markdown(rows_html, unsafe_allow_html=True)
     else:
-        st.info("No recent activity.")
-    st.markdown('</div>', unsafe_allow_html=True)
+        feed_html = '<div style="color:#64748b;font-size:12px;padding:20px 0">No recent activity.</div>'
+
+    st.markdown(
+        '<div class="panel">'
+          '<div class="panel-head"><div>'
+            '<div class="panel-eyebrow">Recent Activity</div>'
+            '<div class="panel-sub">Latest customer touchpoints across your team</div>'
+          '</div><span class="panel-tag">Live</span></div>'
+          f'<div class="feed">{feed_html}</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: AI ASSISTANT
@@ -1905,28 +2298,31 @@ def page_ai():
     page_header("AI Assistant", "GPT-4o-mini · Agentic RAG · Neon pgvector Knowledge Base", show_badge=False)
 
     quick_actions = [
-        ("📊","Pipeline summary"), ("👤","Recent leads"), ("💼","Highest value deal"),
-        ("📧","Draft follow-up email"), ("📈","Qualification tips"), ("🎯","Coaching advice"),
+        ("bar-chart-3", "Pipeline summary"),
+        ("users",       "Recent leads"),
+        ("trophy",      "Highest value deal"),
+        ("mail",        "Draft follow-up email"),
+        ("list-checks", "Qualification tips"),
+        ("lightbulb",   "Coaching advice"),
     ]
-    # Use real st.button so clicks are handled by Streamlit natively.
-    # CSS below styles them to look like the chip design.
-    cols = st.columns(len(quick_actions))
-    chosen_prompt = None
-    for col, (icon, label) in zip(cols, quick_actions):
-        with col:
-            if st.button(f"{icon} {label}", key=f"chip_{label}", use_container_width=True):
-                chosen_prompt = f"{icon} {label}"
+    # HTML anchor chips so Lucide icons render (st.button labels are plain text).
+    # Each chip carries ?ask=<prompt>; the handler at the top of SESSION STATE
+    # routes it into the same chat pipeline as a typed message.
+    chips = '<div class="qa-row">'
+    for ic, label in quick_actions:
+        href = "?ask=" + urllib.parse.quote(label)
+        chips += (
+            f'<a class="qa-chip" href="{href}" target="_self">'
+            f'{icon(ic, 15)}<span>{label}</span></a>'
+        )
+    chips += '</div>'
+    st.markdown(chips, unsafe_allow_html=True)
 
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
-    # Chip click feeds into the same pipeline as a typed message
-    if chosen_prompt:
-        st.session_state["_chip_prompt"] = chosen_prompt
-        st.rerun()
-
-    # Drain a pending chip prompt (set on the previous run)
+    # Drain a pending chip prompt (set by the ?ask= handler on the previous run)
     chip_prompt = st.session_state.pop("_chip_prompt", None)
 
     if prompt := (chip_prompt or st.chat_input("Ask anything about your pipeline, leads, or deals…")):
@@ -1939,10 +2335,10 @@ def page_ai():
             if msg_type == "cancel":
                 if st.session_state.get("pending_write"):
                     st.session_state["pending_write"] = None
-                    response = "🚫 CRM update cancelled. Nothing was written to the database."
+                    response = "CRM update cancelled. Nothing was written to the database."
                 elif st.session_state.get("pending_action"):
                     st.session_state["pending_action"] = None
-                    response = "🚫 Action cancelled. Nothing was changed."
+                    response = "Action cancelled. Nothing was changed."
                 else:
                     response = "There is nothing pending to cancel."
                 st.markdown(response)
@@ -2062,7 +2458,7 @@ def page_pipeline():
     <div class="kb-prob-bar"><div class="kb-prob-fill" style="width:{prob}%;background:{bar_c}"></div></div>'''
 
             if closed:
-                html += '<div class="kb-closed-badge">✅ Closed</div>'
+                html += f'<div class="kb-closed-badge">{icon("check-circle", 12, stroke="#34d399")}<span>Closed</span></div>'
             else:
                 html += f'<div class="kb-prob-label">{prob}% probability</div>'
 
@@ -2136,7 +2532,7 @@ def page_analytics():
     months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
 
     with tab1:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">💹</div>Monthly Revenue</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("line-chart", 15, stroke="#f472b6")}</div>Monthly Revenue</div>', unsafe_allow_html=True)
         vals = [base * (0.65 + 0.04*i + 0.06*(i%4==0)) for i in range(12)]
         fig = go.Figure(go.Bar(x=months, y=vals,
             marker=dict(color=vals, colorscale=[[0,"#1e3a5f"],[.5,"#38bdf8"],[1,"#f472b6"]], line=dict(width=0)),
@@ -2148,7 +2544,7 @@ def page_analytics():
         st.markdown('</div>', unsafe_allow_html=True)
 
     with tab2:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">📊</div>Pipeline Funnel</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("bar-chart-3", 15, stroke="#f472b6")}</div>Pipeline Funnel</div>', unsafe_allow_html=True)
         stages = ["Prospecting","Qualification","Proposal","Negotiation","Closed Won"]
         counts_raw = []
         for s in stages:
@@ -2165,7 +2561,7 @@ def page_analytics():
         st.markdown('</div>', unsafe_allow_html=True)
 
     with tab3:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">🎯</div>Win / Loss Analysis</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("target", 15, stroke="#f472b6")}</div>Win / Loss Analysis</div>', unsafe_allow_html=True)
         win  = closed_deals or 18
         loss = max(5, int(win * 0.4))
         open_ = max(10, total_deals - win - loss)
@@ -2224,27 +2620,27 @@ def page_integrations():
     page_header("Integrations", "Connect your tools to SalesNova")
 
     integrations = [
-        ("📧","Gmail",          "Email sync, tracking, and smart compose",          True),
-        ("📅","Google Calendar","Meeting scheduling and task sync",                  True),
-        ("💬","Slack",          "Real-time notifications and deal alerts",           True),
-        ("💳","Stripe",         "Revenue, MRR, and subscription tracking",           True),
-        ("🤖","OpenAI",         "AI-powered insights, drafts, and recommendations",  True),
-        ("🔗","LinkedIn",       "Lead enrichment and profile data sync",             False),
-        ("📞","Twilio",         "SMS campaigns and call tracking",                  False),
-        ("📊","HubSpot",        "Bi-directional CRM data sync",                     False),
-        ("📋","Zapier",         "No-code automation workflows",                     False),
-        ("🗂️","Notion",         "Docs, wikis, and knowledge base sync",              False),
+        ("mail",          "Gmail",          "Email sync, tracking, and smart compose",          True),
+        ("calendar",      "Google Calendar","Meeting scheduling and task sync",                  True),
+        ("message-square","Slack",          "Real-time notifications and deal alerts",           True),
+        ("credit-card",   "Stripe",         "Revenue, MRR, and subscription tracking",           True),
+        ("sparkles",      "OpenAI",         "AI-powered insights, drafts, and recommendations",  True),
+        ("linkedin",      "LinkedIn",       "Lead enrichment and profile data sync",             False),
+        ("phone",         "Twilio",         "SMS campaigns and call tracking",                  False),
+        ("git-merge",     "HubSpot",        "Bi-directional CRM data sync",                     False),
+        ("zap",           "Zapier",         "No-code automation workflows",                     False),
+        ("notebook-text", "Notion",         "Docs, wikis, and knowledge base sync",              False),
     ]
 
     st.markdown('<div class="card">', unsafe_allow_html=True)
     html = '<div class="int-grid">'
-    for icon, name, desc, connected in integrations:
+    for ic, name, desc, connected in integrations:
         status = (f'<div class="int-on"><div class="dot-on"></div>Connected</div>'
                   if connected else
                   f'<div class="int-off"><div class="dot-off"></div>Not connected</div>')
         html += (
             f'<div class="int-card">'
-            f'<div class="int-card-hdr"><div class="int-icon">{icon}</div>'
+            f'<div class="int-card-hdr"><div class="int-icon">{icon(ic, 20, stroke="#f472b6")}</div>'
             f'<div class="int-name">{name}</div></div>'
             f'<div class="int-desc">{desc}</div>{status}</div>'
         )
@@ -2260,10 +2656,10 @@ def page_settings():
     tab1, tab2, tab3 = st.tabs(["AI Model", "Notifications", "Team & Billing"])
 
     with tab1:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">🤖</div>AI Configuration</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("bot", 15, stroke="#f472b6")}</div>AI Configuration</div>', unsafe_allow_html=True)
         for k, v, d in [
             ("AI Model",           "gpt-4o-mini",             "Language model for agent responses"),
-            ("RAG Knowledge Base", "Neon pgvector · 5 tools",  "Vector store for sales intelligence"),
+            ("RAG Knowledge Base", "Neon pgvector",           "Vector store for sales intelligence"),
             ("Response Mode",      "Streaming",               "Token-by-token streaming enabled"),
             ("Memory Window",      "Last 6 messages",         "Conversation context retained"),
             ("Agent Routing",      "Auto-detect",             "Manager agent selects best specialist"),
@@ -2277,7 +2673,7 @@ def page_settings():
         st.markdown('</div>', unsafe_allow_html=True)
 
     with tab2:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">🔔</div>Notifications</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("bell", 15, stroke="#f472b6")}</div>Notifications</div>', unsafe_allow_html=True)
         for label, on, desc in [
             ("New Lead Alerts",    True,  "Notify when a new lead is created"),
             ("Deal Stage Changes", True,  "Alert on pipeline movements"),
@@ -2294,7 +2690,7 @@ def page_settings():
         st.markdown('</div>', unsafe_allow_html=True)
 
     with tab3:
-        st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">💳</div>Team & Billing</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("credit-card", 15, stroke="#f472b6")}</div>Team & Billing</div>', unsafe_allow_html=True)
         c1, c2, c3 = st.columns(3)
         with c1: st.metric("Active Seats", f"{active_reps}")
         with c2: st.metric("Plan",         "Enterprise")

@@ -31,4 +31,4 @@ def get_db():
 def init_db():
     from app.db import models
     Base.metadata.create_all(bind=engine)
-    print("✅ Database initialized successfully")
+    print("Database initialized successfully")
