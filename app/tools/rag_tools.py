@@ -6,51 +6,93 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langchain_core.tools import tool
 from langchain_openai import OpenAIEmbeddings
-from langchain_community.vectorstores import FAISS
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from sqlalchemy import text
 
 load_dotenv()
 
-KNOWLEDGE_DIR = Path(__file__).parent.parent.parent / "data" / "knowledge_base"
 EMBEDDING_MODEL = "text-embedding-3-small"
+embeddings_model = OpenAIEmbeddings(model=EMBEDDING_MODEL)
 
-_embeddings = OpenAIEmbeddings(model=EMBEDDING_MODEL)
-_vectorstore: FAISS | None = None
+KNOWLEDGE_DIR = Path(__file__).parent.parent.parent / "data" / "knowledge_base"
+
+# -- pgvector (Neon) path --------------------------------------------------
+
+def _search_pgvector(query: str, k: int = 4) -> str | None:
+    """Query Neon PostgreSQL rag_documents table using pgvector. Returns None on failure."""
+    from app.db.database import SessionLocal
+    db_url = os.getenv("DATABASE_URL", "")
+    if "sqlite" in db_url:
+        return None  # SQLite doesn't support pgvector
+    try:
+        query_vector = embeddings_model.embed_query(query)
+        db = SessionLocal()
+        try:
+            rows = db.execute(
+                text(
+                    "SELECT source, content FROM rag_documents "
+                    "ORDER BY embedding <=> CAST(:query_vector AS vector) "
+                    "LIMIT :k"
+                ),
+                {"query_vector": str(query_vector), "k": k},
+            ).fetchall()
+        finally:
+            db.close()
+        if not rows:
+            return "No relevant knowledge found."
+        parts = [
+            f"Result {i}\nSource: {row.source}\nContent:\n{row.content}"
+            for i, row in enumerate(rows, 1)
+        ]
+        return "\n\n---\n\n".join(parts)
+    except Exception:
+        return None  # fall through to FAISS
+
+# -- FAISS fallback --------------------------------------------------------
+
+_faiss_store = None
+
+def _get_faiss_store():
+    global _faiss_store
+    if _faiss_store is None:
+        from langchain_community.vectorstores import FAISS
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+        splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=80)
+        docs = []
+        for path in sorted(KNOWLEDGE_DIR.glob("*.txt")):
+            content = path.read_text(encoding="utf-8", errors="ignore")
+            chunks = splitter.create_documents(
+                [content], metadatas=[{"source": path.name}]
+            )
+            docs.extend(chunks)
+        if not docs:
+            raise RuntimeError(f"No knowledge base files found in {KNOWLEDGE_DIR}")
+        _faiss_store = FAISS.from_documents(docs, embeddings_model)
+    return _faiss_store
 
 
-def _build_vectorstore() -> FAISS:
-    """Load all .txt knowledge files and build an in-memory FAISS index."""
-    splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=80)
-    docs = []
-    for path in sorted(KNOWLEDGE_DIR.glob("*.txt")):
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        chunks = splitter.create_documents(
-            [text], metadatas=[{"source": path.name}]
-        )
-        docs.extend(chunks)
-    if not docs:
-        raise RuntimeError(f"No knowledge base files found in {KNOWLEDGE_DIR}")
-    return FAISS.from_documents(docs, _embeddings)
-
-
-def _get_vectorstore() -> FAISS:
-    global _vectorstore
-    if _vectorstore is None:
-        _vectorstore = _build_vectorstore()
-    return _vectorstore
-
-
-def search_knowledge(query: str, k: int = 4) -> str:
-    vs = _get_vectorstore()
+def _search_faiss(query: str, k: int = 4) -> str:
+    vs = _get_faiss_store()
     results = vs.similarity_search(query, k=k)
     if not results:
         return "No relevant knowledge found."
-    parts = []
-    for i, doc in enumerate(results, 1):
-        source = doc.metadata.get("source", "unknown")
-        parts.append(f"Result {i}\nSource: {source}\nContent:\n{doc.page_content}")
+    parts = [
+        f"Result {i}\nSource: {doc.metadata.get('source','unknown')}\nContent:\n{doc.page_content}"
+        for i, doc in enumerate(results, 1)
+    ]
     return "\n\n---\n\n".join(parts)
 
+
+# -- unified entry point ---------------------------------------------------
+
+def search_knowledge(query: str, k: int = 4) -> str:
+    result = _search_pgvector(query, k)
+    if result is not None:
+        return result
+    return _search_faiss(query, k)
+
+
+# -- LangChain tools -------------------------------------------------------
 
 @tool
 def search_sales_knowledge(query: str) -> str:
