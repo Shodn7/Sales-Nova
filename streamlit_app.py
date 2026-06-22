@@ -51,8 +51,8 @@ st.markdown("""
   --pink-g:  linear-gradient(135deg,#f472b6,#be185d);
   --sky:     #38bdf8;
   --text:    #e2e8f0;
-  --muted:   #64748b;
-  --dim:     #334155;
+  --muted:   #94a3b8;
+  --dim:     #64748b;
   --r:       12px;
   --r-sm:    8px;
   --r-lg:    16px;
