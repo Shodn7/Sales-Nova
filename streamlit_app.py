@@ -20,6 +20,12 @@ from app.tools.rag_tools import (
 )
 from app.tools.analytics_tool import run_analytical_query, format_query_result
 
+try:
+    from audio_recorder_streamlit import audio_recorder
+    _VOICE_AVAILABLE = True
+except Exception:
+    _VOICE_AVAILABLE = False
+
 # ─────────────────────────────────────────────────────────────────────────────
 # ICON SYSTEM — Lucide (https://lucide.dev), inline SVG, single library
 # One helper, one consistent 24×24 stroke grid. No emojis anywhere in the UI.
@@ -1157,6 +1163,27 @@ div[data-testid="stChatMessage"] b { color: #e2e8f0 !important; }
 div[data-testid="stChatInput"] textarea::placeholder { color: #9e9e9e !important; opacity: 1 !important; }
 div[data-testid="stChatInput"] textarea { color: #e2e8f0 !important; }
 
+/* Voice mic — transparent pink SVG icon, floated just left of the chat send arrow */
+.st-key-voice_recorder {
+    position: fixed !important;
+    bottom: 30px !important;
+    right: 116px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    z-index: 1000 !important;
+    margin: 0 !important;
+    background: transparent !important;
+}
+.st-key-voice_recorder,
+.st-key-voice_recorder > div,
+.st-key-voice_recorder iframe {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+/* Subtle hover affordance matching the SalesNova pink theme */
+.st-key-voice_recorder:hover { filter: brightness(1.15); transform: scale(1.08); transition: .15s; }
+
 /* Tabs */
 .stTabs [data-baseweb="tab-list"] {
     background: transparent !important;
@@ -1522,6 +1549,15 @@ def classify_message(user_message: str) -> str:
         return "confirm"
     if any(k in msg for k in DELETE_KEYWORDS):
         return "delete"
+    # Pasted email thread → email parsing (create lead from email)
+    if "parse email" in msg or "import email" in msg:
+        return "write"
+    from app.tools.email_parser import looks_like_email
+    if looks_like_email(user_message):
+        return "write"
+    # Manager report — flexible: any order of "manager" + "report"/"briefing"
+    if "manager" in msg and ("report" in msg or "brief" in msg):
+        return "write"
     if any(k in msg for k in WRITE_KEYWORDS):
         return "write"
     if any(t in msg for t in DIRECT_DB_TRIGGERS):
@@ -1570,8 +1606,38 @@ def handle_write_preview(user_message: str) -> str:
     from datetime import date, timedelta
     msg = user_message.lower().strip()
 
+    # ── PARSE EMAIL → create lead from a pasted email thread ────────────────────
+    from app.tools.email_parser import looks_like_email, parse_email
+    cleaned = re.sub(r'^\s*(parse|import)\s+email\s*:?\s*', '', user_message, flags=re.IGNORECASE)
+    if "parse email" in msg or "import email" in msg or looks_like_email(cleaned):
+        parsed = parse_email(cleaned)
+        if not parsed.get("contact") and not parsed.get("company"):
+            return "I couldn't find a contact or company in that email. Please paste the full email or add the details manually."
+        st.session_state["pending_write"] = {
+            "type": "create_lead_from_email",
+            "contact_name": parsed.get("contact") or "Unknown",
+            "company_name": parsed.get("company") or "Unknown",
+            "email":        parsed.get("email"),
+            "budget":       parsed.get("budget"),
+            "next_action":  parsed.get("next_action"),
+            "note":         parsed.get("note"),
+        }
+        budget_line = f"\n- **Budget:** ${parsed['budget']:,}" if parsed.get("budget") else ""
+        action_line = f"\n- **Next action:** {parsed['next_action']}" if parsed.get("next_action") else ""
+        interest_line = f"\n- **Interest:** {parsed['interest']}" if parsed.get("interest") else ""
+        return (
+            f"📩 **Review — Lead from Email**\n\n"
+            f"- **Contact:** {parsed.get('contact') or '—'}\n"
+            f"- **Company:** {parsed.get('company') or '—'}\n"
+            f"- **Email:** {parsed.get('email') or '—'}"
+            f"{interest_line}{budget_line}{action_line}\n"
+            f"- **Status:** New\n\n"
+            f"_On confirm: a lead is created and the email is logged as an activity._\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
     # ── SEND MANAGER REPORT (checked first; it also contains "report"/"email") ──
-    if any(p in msg for p in ("manager report", "manager briefing", "report to manager")):
+    if "manager" in msg and ("report" in msg or "brief" in msg):
         from app.tools.manager_report import build_manager_report
         recipient = os.getenv("DEMO_RECIPIENT") or os.getenv("SMTP_USER") or "the manager"
         # Allow an explicit address: "send manager report to someone@x.com"
@@ -1975,6 +2041,52 @@ def execute_pending_write() -> str:
             f"- **Company:** {company_name}\n"
             f"- **Status:** New\n\n"
             f"*Next action:* Type `create task for lead {lead_id} due tomorrow` to schedule a follow-up."
+        )
+
+    if op == "create_lead_from_email":
+        from datetime import datetime
+        contact_name = pending["contact_name"]
+        company_name = pending["company_name"]
+        email_addr   = pending.get("email")
+        note         = pending.get("note")
+        # Upsert company
+        df_co = read_query("SELECT id FROM companies WHERE LOWER(name)=LOWER(:n)", {"n": company_name})
+        if df_co.empty:
+            execute_query("INSERT INTO companies (name) VALUES (:n)", {"n": company_name})
+            df_co = read_query("SELECT id FROM companies WHERE LOWER(name)=LOWER(:n)", {"n": company_name})
+        company_id = int(df_co.iloc[0]["id"])
+        # Upsert contact (store the sender email)
+        df_ct = read_query("SELECT id FROM contacts WHERE LOWER(name)=LOWER(:n)", {"n": contact_name})
+        if df_ct.empty:
+            execute_query(
+                "INSERT INTO contacts (name, company_id, email) VALUES (:n, :cid, :em)",
+                {"n": contact_name, "cid": company_id, "em": email_addr},
+            )
+            df_ct = read_query("SELECT id FROM contacts WHERE LOWER(name)=LOWER(:n)", {"n": contact_name})
+        contact_id = int(df_ct.iloc[0]["id"])
+        # Create (or reuse) lead
+        df_ex = read_query("SELECT id FROM leads WHERE contact_id=:cid", {"cid": contact_id})
+        if not df_ex.empty:
+            lead_id = int(df_ex.iloc[0]["id"])
+        else:
+            execute_query(
+                "INSERT INTO leads (contact_id, company_id, status, source, owner) VALUES (:cid, :coid, 'new', 'email', 'system')",
+                {"cid": contact_id, "coid": company_id},
+            )
+            lead_id = int(read_query("SELECT id FROM leads WHERE contact_id=:cid ORDER BY id DESC LIMIT 1", {"cid": contact_id}).iloc[0]["id"])
+        # Log the email as an activity
+        if note:
+            execute_query(
+                "INSERT INTO activities (lead_id, activity_type, note, created_at) VALUES (:lid, 'email', :note, :ts)",
+                {"lid": lead_id, "note": note, "ts": datetime.now().isoformat()},
+            )
+        return (
+            f"✅ **Lead created from email.**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Contact:** {contact_name} ({email_addr or 'no email'})\n"
+            f"- **Company:** {company_name}\n"
+            f"- **Email logged as activity:** {'yes' if note else 'no'}\n\n"
+            f"💡 *Next action:* `create task for lead {lead_id} due tomorrow` to schedule a follow-up."
         )
 
     if op == "llm_write":
@@ -2634,6 +2746,31 @@ def page_ai():
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"], avatar=_chat_avatar(msg["role"])):
             st.markdown(msg["content"])
+
+    # ── Voice note: record → Whisper transcription → feed into the chat pipeline ──
+    if _VOICE_AVAILABLE:
+        # Renders a transparent SVG mic icon (pink) — no white box. Floated next to
+        # the chat-input send arrow via CSS (.st-key-voice_recorder). Returns bytes.
+        with st.container(key="voice_recorder"):
+            audio_bytes = audio_recorder(
+                text="",
+                icon_size="lg",
+                neutral_color="#f472b6",      # SalesNova pink (idle)
+                recording_color="#ec4899",    # deeper pink while recording
+                key="voice_audio",
+            )
+        if audio_bytes:
+            # Avoid re-transcribing the same clip on every rerun
+            if st.session_state.get("_last_audio_len") != len(audio_bytes):
+                st.session_state["_last_audio_len"] = len(audio_bytes)
+                with st.spinner("Transcribing voice note…"):
+                    from app.tools.voice_tool import transcribe_audio
+                    tr = transcribe_audio(audio_bytes)
+                if tr.get("ok"):
+                    st.session_state["_chip_prompt"] = tr["text"]
+                    st.rerun()
+                else:
+                    st.warning(f"Could not transcribe: {tr.get('reason')}")
 
     # Drain a pending chip prompt (set by the ?ask= handler on the previous run)
     chip_prompt = st.session_state.pop("_chip_prompt", None)

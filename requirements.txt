@@ -1,4 +1,5 @@
 streamlit
+audio-recorder-streamlit
 python-dotenv
 psycopg2-binary
 pgvector
