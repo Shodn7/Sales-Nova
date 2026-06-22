@@ -47,11 +47,14 @@ def route_action(intent: str, entities: dict, db) -> dict:
 
         if deal_id:
             update_payload = {}
+
             if entities.get("stage"):
                 update_payload["stage"] = entities.get("stage")
+
             if entities.get("budget") is not None:
-                update_payload["probability"] = entities.get("budget")
-            return update_deal(deal_id, update_payload, db)
+                update_payload["value"] = entities.get("budget")
+
+            return update_deal(int(deal_id), update_payload, db)
 
         return {"error": "No lead_id or deal_id provided for update."}
 
@@ -69,7 +72,7 @@ def route_action(intent: str, entities: dict, db) -> dict:
 
     elif intent == "report":
         return get_dashboard_metrics(db)
-
+    
     elif intent == "activity":
         lead_id = entities.get("lead_id")
         if not lead_id:
@@ -80,7 +83,7 @@ def route_action(intent: str, entities: dict, db) -> dict:
             "activity_type": entities.get("activity_type") or "note",
             "note": entities.get("next_action") or "Activity logged from chat.",
         }, db)
-
+    
     elif intent == "email":
         return log_activity({
             "lead_id":       entities.get("lead_id"),
