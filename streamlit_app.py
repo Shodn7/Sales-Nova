@@ -1489,6 +1489,7 @@ WRITE_KEYWORDS = [
     "log a call", "log call", "log activity", "log meeting",
     "call with lead", "email lead", "send email", "email to lead", "send a follow", "send follow",
     "add note", "note for lead", "create task", "add task",
+    "send manager report", "email manager report", "send report to manager", "manager briefing",
 ]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead", "approve", "commit"]
@@ -1568,6 +1569,30 @@ def handle_write_preview(user_message: str) -> str:
     import re
     from datetime import date, timedelta
     msg = user_message.lower().strip()
+
+    # ── SEND MANAGER REPORT (checked first; it also contains "report"/"email") ──
+    if any(p in msg for p in ("manager report", "manager briefing", "report to manager")):
+        from app.tools.manager_report import build_manager_report
+        recipient = os.getenv("DEMO_RECIPIENT") or os.getenv("SMTP_USER") or "the manager"
+        # Allow an explicit address: "send manager report to someone@x.com"
+        m = re.search(r'to\s+([\w.+-]+@[\w.-]+)', msg)
+        if m:
+            recipient = m.group(1)
+        report = build_manager_report()
+        st.session_state["pending_write"] = {
+            "type": "send_manager_report",
+            "recipient": recipient,
+            "subject": report["subject"],
+            "body": report["body"],
+        }
+        return (
+            f"📊 **Review — Manager Briefing**\n\n"
+            f"- **To:** {recipient}\n"
+            f"- **Subject:** {report['subject']}\n\n"
+            f"```\n{report['body']}\n```\n\n"
+            f"_On confirm: this report is emailed (to the demo inbox for safety) and the action is logged._\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
 
     # ── UPDATE LEAD STATUS ─────────────────────────────────────────────────────
     upd_lead = re.search(r'update\s+lead\s+(\d+)\s+(?:to|status|as)\s+(\w+)', msg)
@@ -1888,6 +1913,28 @@ def execute_pending_write() -> str:
             f"- **Subject:** {subject}\n\n"
             f"{send_line}\n\n"
             f"💡 *Next action:* Type `activities` to view the lead's full history."
+        )
+
+    if op == "send_manager_report":
+        from app.tools.email_tool import send_real_email, email_enabled
+        recipient = pending["recipient"]
+        subject   = pending["subject"]
+        body      = pending["body"]
+        if email_enabled():
+            res = send_real_email(recipient, subject, body)
+            if res.get("sent"):
+                return (
+                    f"✅ **Manager briefing sent.**\n\n"
+                    f"- **To:** {recipient}\n"
+                    f"- **Delivered to demo inbox:** {res['delivered_to']}\n"
+                    f"- **Subject:** {subject}\n\n"
+                    f"💡 Check the inbox to view the full report."
+                )
+            return f"⚠️ Report generated, but the email failed to send: {res.get('reason')}"
+        return (
+            f"✅ **Manager briefing ready** (real sending is disabled).\n\n"
+            f"- **Intended for:** {recipient}\n"
+            f"- **Subject:** {subject}"
         )
 
     if op == "create_lead":
