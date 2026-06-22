@@ -64,16 +64,51 @@ st.markdown("""
 .block-container { padding: 0 2rem 2rem !important; max-width: 100% !important; }
 #MainMenu, footer { visibility: hidden; }
 
-/* Keep header but make it transparent — sidebar toggle must stay visible */
+/* Hide header bar entirely — we provide our own sidebar toggle */
 header[data-testid="stHeader"] {
     background: transparent !important;
     border-bottom: none !important;
-    height: 3rem !important;
+    height: 0 !important;
+    overflow: visible !important;
 }
-/* Hide all header content except the sidebar toggle */
 header[data-testid="stHeader"] > div > div { visibility: hidden; }
-header[data-testid="stHeader"] button[data-testid="collapsedControl"],
-[data-testid="collapsedControl"] { visibility: visible !important; }
+
+/* ── Sidebar toggle — fixed pill on the left edge ─────────
+   Streamlit's native collapsedControl button handles both
+   collapse AND expand, so we simply restyle it in place.   */
+[data-testid="collapsedControl"] {
+    visibility: visible !important;
+    position: fixed !important;
+    left: 0 !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 28px !important;
+    height: 52px !important;
+    background: linear-gradient(180deg, #f472b6 0%, #be185d 100%) !important;
+    border: none !important;
+    border-radius: 0 10px 10px 0 !important;
+    cursor: pointer !important;
+    z-index: 99999 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: 3px 0 16px rgba(244,114,182,.45) !important;
+    transition: width .2s ease, box-shadow .2s ease !important;
+    padding: 0 !important;
+    opacity: 1 !important;
+}
+[data-testid="collapsedControl"]:hover {
+    width: 34px !important;
+    box-shadow: 4px 0 24px rgba(244,114,182,.65) !important;
+}
+/* Style the chevron icon inside the button */
+[data-testid="collapsedControl"] svg {
+    width: 16px !important;
+    height: 16px !important;
+    stroke: #fff !important;
+    fill: none !important;
+    stroke-width: 2.5 !important;
+}
 
 /* ── Sidebar ──────────────────────────────────────────── */
 section[data-testid="stSidebar"] {
@@ -2112,88 +2147,6 @@ elif page == "Analytics":        page_analytics()
 elif page == "Team":             page_team()
 elif page == "Integrations":     page_integrations()
 elif page == "Settings":         page_settings()
-
-# ─────────────────────────────────────────────────────────────────────────────
-# SIDEBAR EXPAND BUTTON
-# When Streamlit collapses the sidebar, a floating chevron button appears on
-# the left edge. Clicking it triggers Streamlit's native collapsedControl.
-# Uses components.v1.html so the script actually executes (st.markdown strips scripts).
-# ─────────────────────────────────────────────────────────────────────────────
-st.markdown("""
-<style>
-#sn-sb-expand {
-    position: fixed;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%) translateX(-100%);
-    width: 36px;
-    height: 52px;
-    background: linear-gradient(180deg, #f472b6, #be185d);
-    border: none;
-    border-radius: 0 10px 10px 0;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 99999;
-    box-shadow: 3px 0 16px rgba(244,114,182,.45);
-    transition: transform .25s cubic-bezier(.4,0,.2,1), box-shadow .25s;
-    padding: 0;
-}
-#sn-sb-expand.visible {
-    transform: translateY(-50%) translateX(0);
-}
-#sn-sb-expand:hover {
-    box-shadow: 4px 0 24px rgba(244,114,182,.65);
-}
-#sn-sb-expand svg {
-    width: 18px; height: 18px;
-    fill: none; stroke: #fff;
-    stroke-width: 2.2;
-    stroke-linecap: round; stroke-linejoin: round;
-}
-</style>
-<button id="sn-sb-expand" aria-label="Expand sidebar" title="Expand sidebar">
-  <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
-</button>
-""", unsafe_allow_html=True)
-
-import streamlit.components.v1 as _components
-_components.html("""
-<script>
-(function () {
-  var parentDoc = window.parent.document;
-
-  function init() {
-    var btn    = parentDoc.getElementById('sn-sb-expand');
-    var sidebar = parentDoc.querySelector('section[data-testid="stSidebar"]');
-    if (!btn || !sidebar) { setTimeout(init, 200); return; }
-
-    function syncState() {
-      var expanded = sidebar.getAttribute('aria-expanded');
-      if (expanded === 'false') {
-        btn.classList.add('visible');
-      } else {
-        btn.classList.remove('visible');
-      }
-    }
-
-    // Click: find and click Streamlit's native collapse/expand button
-    btn.addEventListener('click', function () {
-      var ctrl = parentDoc.querySelector('[data-testid="collapsedControl"]');
-      if (ctrl) ctrl.click();
-    });
-
-    // Watch sidebar aria-expanded attribute for changes
-    var observer = new MutationObserver(syncState);
-    observer.observe(sidebar, { attributes: true, attributeFilter: ['aria-expanded'] });
-    syncState();
-  }
-
-  init();
-})();
-</script>
-""", height=0)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # FAB — floating AI assistant button
