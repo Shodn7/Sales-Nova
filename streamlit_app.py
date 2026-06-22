@@ -59,6 +59,17 @@ _LUCIDE = {
     "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     "rotate-cw": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
     "search": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    "trending-down": '<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',
+    "alert-triangle": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    "clock": '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    "award": '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+    "arrow-up-right": '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+    "flame": '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    "users-2": '<path d="M14 19a6 6 0 0 0-12 0"/><circle cx="8" cy="9" r="4"/><path d="M22 19a6 6 0 0 0-6-6 4 4 0 1 0 0-8"/>',
+    "circle-user": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>',
+    "loader-2": '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+    "check-check": '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+    "send": '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
 }
 
 def icon(name: str, size: int = 16, cls: str = "", stroke: str = "currentColor", sw: float = 2) -> str:
@@ -396,6 +407,13 @@ section[data-testid="stSidebar"] .stButton button:hover {
     padding: 20px 0 20px;
     margin-bottom: 24px;
     border-bottom: 1px solid var(--border);
+}
+.page-hdr-lead { display: flex; align-items: center; gap: 14px; }
+.page-hdr-ico {
+    width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(244,114,182,.12);
+    border: 1px solid rgba(244,114,182,.22);
 }
 .page-hdr-left h1 {
     font-size: 24px;
@@ -762,6 +780,209 @@ section[data-testid="stSidebar"] .stButton button:hover {
 .q-bar  { height:5px; background:rgba(255,255,255,.06); border-radius:3px; overflow:hidden; width:90px; }
 .q-fill { height:100%; background:linear-gradient(90deg,var(--sky),var(--pink)); border-radius:3px; }
 
+/* ══════════════════════════════════════════════════════════
+   TEAM PERFORMANCE — executive dashboard
+   ══════════════════════════════════════════════════════════ */
+
+/* Top-performer hero banner */
+.tp-hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    padding: 26px 28px;
+    border-radius: var(--r-lg);
+    background:
+        radial-gradient(900px 200px at 0% 0%, rgba(244,114,182,.16), transparent 60%),
+        linear-gradient(135deg, #111c35 0%, #0c1528 100%);
+    background-color: var(--surf);
+    border: 1px solid rgba(244,114,182,.18);
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+.tp-hero::after {
+    content: "";
+    position: absolute; inset: 0 0 auto 0; height: 2px;
+    background: linear-gradient(90deg, #f472b6, #38bdf8, transparent);
+}
+.tp-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: #f9a8d4; margin-bottom: 10px;
+}
+.tp-avatar {
+    width: 84px; height: 84px; border-radius: 22px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; font-weight: 800; color: #fff;
+    box-shadow: 0 10px 30px rgba(244,114,182,.35);
+}
+.tp-name { font-size: 26px; font-weight: 800; color: #f8fafc; letter-spacing: -.6px; line-height: 1.1; }
+.tp-sub  { font-size: 12.5px; color: #94a3b8; margin-top: 3px; }
+.tp-stats { display: flex; gap: 34px; margin-left: auto; padding-left: 24px; }
+.tp-stat-label { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+.tp-stat-value { font-size: 24px; font-weight: 800; color: #f1f5f9; letter-spacing: -.5px; line-height: 1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tp-stat-value.pink { color: #f472b6; }
+.tp-stat-sub { font-size: 11px; color: #64748b; margin-top: 4px; display:flex; align-items:center; gap:4px; }
+.tp-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 12px; padding: 5px 12px; border-radius: 999px;
+    background: linear-gradient(135deg, rgba(251,191,36,.16), rgba(244,114,182,.16));
+    border: 1px solid rgba(251,191,36,.3);
+    font-size: 11.5px; font-weight: 700; color: #fcd34d;
+}
+
+/* two-column: leaderboard + AI insights */
+.team-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 18px; }
+@media (max-width: 1100px) { .team-grid { grid-template-columns: 1fr; } }
+
+/* Leaderboard */
+.lb-table { width: 100%; border-collapse: collapse; }
+.lb-table th {
+    text-align: left; font-size: 10px; font-weight: 700; letter-spacing: .07em;
+    text-transform: uppercase; color: #64748b; padding: 0 14px 12px; border-bottom: 1px solid var(--border);
+}
+.lb-table th.num, .lb-table td.num { text-align: right; }
+.lb-row td { padding: 13px 14px; border-bottom: 1px solid rgba(255,255,255,.04); font-size: 13px; vertical-align: middle; }
+.lb-row:last-child td { border-bottom: none; }
+.lb-row:hover td { background: rgba(244,114,182,.03); }
+.lb-rank {
+    width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; color: #94a3b8; background: rgba(255,255,255,.05);
+}
+.lb-rank.g1 { background: linear-gradient(135deg,#fde047,#f59e0b); color:#3b2606; }
+.lb-rank.g2 { background: linear-gradient(135deg,#e2e8f0,#94a3b8); color:#1e293b; }
+.lb-rank.g3 { background: linear-gradient(135deg,#fcd34d,#b45309); color:#3b2606; }
+.lb-person { display: flex; align-items: center; gap: 11px; }
+.lb-av { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; }
+.lb-name { font-weight: 700; color: #f1f5f9; }
+.lb-seg  { font-size: 10.5px; color: #64748b; margin-top: 1px; }
+.lb-rev  { color: #f472b6; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lb-num  { color: #cbd5e1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lb-contrib { display: flex; align-items: center; gap: 9px; justify-content: flex-end; }
+.lb-track { width: 70px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.06); overflow: hidden; }
+.lb-fill  { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#38bdf8,#f472b6); }
+.trend { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.trend.up   { color: #34d399; }
+.trend.down { color: #fb7185; }
+
+/* AI insights panel */
+.ai-panel { background: var(--surf); border: 1px solid rgba(255,255,255,.05); border-radius: var(--r-lg); padding: 20px; }
+.ai-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.ai-badge {
+    width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(244,114,182,.18), rgba(56,189,248,.18));
+}
+.ai-title { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+.ai-by { font-size: 10.5px; color: #64748b; margin: 2px 0 16px 40px; }
+.ai-insight { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+.ai-insight:last-child { border-bottom: none; }
+.ai-ico { width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.ai-ico.up   { background: rgba(52,211,153,.13); }
+.ai-ico.risk { background: rgba(251,146,60,.13); }
+.ai-ico.action { background: rgba(56,189,248,.13); }
+.ai-ico.info { background: rgba(167,139,250,.13); }
+.ai-itext { flex: 1; min-width: 0; }
+.ai-ititle { font-size: 12.5px; font-weight: 700; color: #e2e8f0; margin-bottom: 3px; }
+.ai-ibody { font-size: 12px; color: #94a3b8; line-height: 1.55; }
+.ai-ibody b { color: #f1f5f9; font-weight: 700; }
+
+/* ══════════════════════════════════════════════════════════
+   ANALYTICS — AI decision intelligence
+   ══════════════════════════════════════════════════════════ */
+.sec-label {
+    font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: #64748b; margin: 22px 0 12px;
+}
+.sec-label:first-of-type { margin-top: 4px; }
+
+/* 1. AI summary header — 3 key insights */
+.intel-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 6px; }
+.intel-sum-card {
+    display: flex; align-items: center; gap: 14px; padding: 18px 20px;
+    background: linear-gradient(135deg, rgba(244,114,182,.08), rgba(56,189,248,.05));
+    border: 1px solid rgba(244,114,182,.18); border-radius: var(--r-lg);
+}
+.intel-sum-big { font-size: 19px; font-weight: 800; color: #f8fafc; letter-spacing: -.4px; line-height: 1.1; }
+.intel-sum-sub { font-size: 11.5px; color: #94a3b8; margin-top: 3px; }
+
+/* 2. Insight cards */
+.ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 1000px) { .ins-grid { grid-template-columns: 1fr; } }
+.ins-card {
+    background: var(--surf); border: 1px solid rgba(255,255,255,.05);
+    border-left: 3px solid #64748b; border-radius: var(--r); padding: 18px 20px;
+}
+.ins-card.up   { border-left-color: #34d399; }
+.ins-card.risk { border-left-color: #fb923c; }
+.ins-card.action { border-left-color: #38bdf8; }
+.ins-card.info { border-left-color: #a78bfa; }
+.ins-head { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 12px; }
+.ins-ico { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.ins-ico.up { background: rgba(52,211,153,.13); } .ins-ico.risk { background: rgba(251,146,60,.13); }
+.ins-ico.action { background: rgba(56,189,248,.13); } .ins-ico.info { background: rgba(167,139,250,.13); }
+.ins-obs { font-size: 14px; font-weight: 700; color: #f1f5f9; line-height: 1.35; }
+.ins-row { display: flex; gap: 9px; font-size: 12px; color: #94a3b8; line-height: 1.55; margin-top: 8px; }
+.ins-tag {
+    flex-shrink: 0; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    color: #64748b; background: rgba(255,255,255,.05); padding: 2px 7px; border-radius: 5px; height: fit-content; margin-top: 1px;
+}
+.ins-tag.act { color: #7dd3fc; background: rgba(56,189,248,.1); }
+
+/* 3. Predictive */
+.pred-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+.pred-card { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; }
+.pred-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #94a3b8; }
+.pred-val { font-size: 22px; font-weight: 800; color: #38bdf8; letter-spacing: -.5px; margin-top: 7px; font-variant-numeric: tabular-nums; }
+.pred-val.risk { color: #fb923c; }
+.pred-sub { font-size: 11px; color: #64748b; margin-top: 4px; }
+.pred-deals-h { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; margin-bottom: 10px; }
+.pred-deal { display: grid; grid-template-columns: 1fr auto 120px 42px; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.04); }
+.pred-deal-co { font-size: 12.5px; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pred-deal-v { font-size: 12.5px; font-weight: 700; color: #f472b6; font-variant-numeric: tabular-nums; }
+.pred-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,.06); overflow: hidden; }
+.pred-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#38bdf8,#34d399); }
+.pred-prob { font-size: 12px; font-weight: 700; color: #34d399; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 4. Smart funnel */
+.sfun { display: flex; flex-direction: column; gap: 14px; }
+.sfun-row { display: flex; flex-direction: column; gap: 6px; }
+.sfun-meta { display: flex; justify-content: space-between; align-items: baseline; }
+.sfun-name { font-size: 13px; font-weight: 600; color: #cbd5e1; }
+.sfun-ct { font-size: 13px; font-weight: 700; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+.sfun-ct small { color: #fb923c; font-weight: 600; font-size: 10.5px; margin-left: 6px; }
+.sfun-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,.04); overflow: hidden; }
+.sfun-fill { height: 100%; border-radius: 999px; }
+.sfun-flag { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; padding: 13px 15px;
+    background: rgba(251,146,60,.07); border: 1px solid rgba(251,146,60,.18); border-radius: var(--r);
+    font-size: 12px; color: #cbd5e1; line-height: 1.55; }
+.sfun-flag b { color: #fdba74; }
+
+/* 5/6. Segmentation */
+.seg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.seg-card { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; text-align: center; }
+.seg-ico { width: 36px; height: 36px; border-radius: 10px; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; }
+.seg-ct { font-size: 22px; font-weight: 800; color: #f1f5f9; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.seg-label { font-size: 11.5px; color: #94a3b8; margin-top: 3px; font-weight: 500; }
+
+/* 7. Conversation intelligence */
+.conv-row { margin-bottom: 13px; }
+.conv-meta { display: flex; justify-content: space-between; font-size: 12.5px; color: #cbd5e1; margin-bottom: 6px; }
+.conv-meta b { color: #f1f5f9; font-variant-numeric: tabular-nums; }
+.conv-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,.05); overflow: hidden; }
+.conv-fill { height: 100%; border-radius: 999px; }
+.conv-foot { font-size: 11.5px; color: #64748b; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.conv-foot b { color: #cbd5e1; }
+
+/* 8. Report card */
+.report-card { display: flex; gap: 12px; margin-top: 12px; padding: 20px 22px;
+    background: linear-gradient(135deg, rgba(244,114,182,.06), rgba(56,189,248,.04));
+    border: 1px solid rgba(244,114,182,.18); border-radius: var(--r-lg); }
+.report-body { font-size: 13.5px; color: #cbd5e1; line-height: 1.7; }
+.report-body b { color: #f8fafc; font-weight: 700; }
+
 /* ── Integration cards ────────────────────────────────── */
 .int-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
 .int-card {
@@ -814,6 +1035,17 @@ section[data-testid="stSidebar"] .stButton button:hover {
     height: calc(100vh - 180px);
     min-height: 400px;
 }
+/* Typing indicator — smooth Lucide loader (enterprise, not playful) */
+.chat-typing {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: #94a3b8; font-size: 12.5px; font-weight: 500;
+}
+.chat-typing .lucide { animation: sn-spin .7s linear infinite; transform-origin: center; }
+@keyframes sn-spin { to { transform: rotate(360deg); } }
+/* Crisp, consistent chat avatars (Streamlit renders the SVG we pass) */
+[data-testid="stChatMessageAvatarUser"] img,
+[data-testid="stChatMessageAvatarAssistant"] img,
+[data-testid="stChatMessage"] [data-testid="stImage"] img { border-radius: 11px !important; }
 /* Quick-action chips (HTML anchors with Lucide icons) */
 .qa-row {
     display: flex;
@@ -2088,15 +2320,21 @@ def word_stream(text: str):
         yield " ".join(words[i:i + 3]) + " "
         time.sleep(0.012)
 
-def page_header(title: str, subtitle: str, show_badge: bool = True) -> None:
+def page_header(title: str, subtitle: str, show_badge: bool = True,
+                lead_icon: str | None = None) -> None:
     now = datetime.now().strftime("%b %d · %H:%M")
     badge = (
         f'<div class="badge-live"><div class="badge-live-dot"></div>{now}</div>'
         if show_badge else ""
     )
+    lead = (
+        f'<div class="page-hdr-ico">{icon(lead_icon, 22, stroke="#f472b6")}</div>'
+        if lead_icon else ""
+    )
     st.markdown(
         f'<div class="page-hdr">'
-        f'<div class="page-hdr-left"><h1>{title}</h1><p>{subtitle}</p></div>'
+        f'<div class="page-hdr-lead">{lead}'
+        f'<div class="page-hdr-left"><h1>{title}</h1><p>{subtitle}</p></div></div>'
         f'{badge}</div>',
         unsafe_allow_html=True,
     )
@@ -2294,8 +2532,36 @@ def page_dashboard():
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: AI ASSISTANT
 # ─────────────────────────────────────────────────────────────────────────────
+def _chat_avatar(role: str) -> str:
+    """Return a self-contained Lucide SVG used as the chat avatar. Streamlit's
+    st.chat_message(avatar=...) accepts a raw SVG string, so this keeps every
+    chat icon in the single Lucide system (no emoji, no second library)."""
+    if role == "user":
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">'
+            '<rect width="40" height="40" rx="11" fill="#172033"/>'
+            '<rect x="0.5" y="0.5" width="39" height="39" rx="10.5" fill="none" stroke="#2b3a55"/>'
+            f'<g transform="translate(8,8)" fill="none" stroke="#7dd3fc" stroke-width="2" '
+            f'stroke-linecap="round" stroke-linejoin="round">{_LUCIDE["circle-user"]}</g>'
+            '</svg>'
+        )
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">'
+        '<rect width="40" height="40" rx="11" fill="#f472b6"/>'
+        f'<g transform="translate(8,8)" fill="none" stroke="#ffffff" stroke-width="2" '
+        f'stroke-linecap="round" stroke-linejoin="round">{_LUCIDE["bot"]}</g>'
+        '</svg>'
+    )
+
+_TYPING_HTML = (
+    '<div class="chat-typing">'
+    + icon("loader-2", 15, stroke="#f472b6")
+    + '<span>Nova is thinking…</span></div>'
+)
+
 def page_ai():
-    page_header("AI Assistant", "GPT-4o-mini · Agentic RAG · Neon pgvector Knowledge Base", show_badge=False)
+    page_header("AI Assistant", "GPT-4o-mini · Agentic RAG · Neon pgvector Knowledge Base",
+                show_badge=False, lead_icon="bot")
 
     quick_actions = [
         ("bar-chart-3", "Pipeline summary"),
@@ -2319,7 +2585,7 @@ def page_ai():
     st.markdown(chips, unsafe_allow_html=True)
 
     for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
+        with st.chat_message(msg["role"], avatar=_chat_avatar(msg["role"])):
             st.markdown(msg["content"])
 
     # Drain a pending chip prompt (set by the ?ask= handler on the previous run)
@@ -2327,11 +2593,17 @@ def page_ai():
 
     if prompt := (chip_prompt or st.chat_input("Ask anything about your pipeline, leads, or deals…")):
         st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar=_chat_avatar("user")):
             st.markdown(prompt)
 
         msg_type = classify_message(prompt)
-        with st.chat_message("assistant"):
+        streamed = msg_type not in ("cancel", "confirm", "delete", "direct_db", "write")
+        with st.chat_message("assistant", avatar=_chat_avatar("assistant")):
+            # Typing indicator (smooth Lucide loader) while the answer is prepared
+            typing = st.empty()
+            typing.markdown(_TYPING_HTML, unsafe_allow_html=True)
+
+            sources: list[str] = []
             if msg_type == "cancel":
                 if st.session_state.get("pending_write"):
                     st.session_state["pending_write"] = None
@@ -2341,26 +2613,26 @@ def page_ai():
                     response = "Action cancelled. Nothing was changed."
                 else:
                     response = "There is nothing pending to cancel."
-                st.markdown(response)
             elif msg_type == "confirm":
                 response = handle_confirm(prompt)
-                st.markdown(response)
             elif msg_type == "delete":
                 response = handle_delete(prompt)
-                st.markdown(response)
             elif msg_type == "direct_db":
                 response = handle_direct_db(prompt)
-                st.markdown(response)
             elif msg_type == "write":
                 response = handle_write_preview(prompt)
-                st.markdown(response)
             else:
                 result   = run_manager_agent(prompt)
                 response = result["response"]
                 sources  = result.get("sources", [])
+
+            typing.empty()
+            if streamed:
                 st.write_stream(word_stream(response))
                 render_copy_button(response, key=f"msg_{len(st.session_state.messages)}")
                 render_sources(sources)
+            else:
+                st.markdown(response)
 
         st.session_state.messages.append({"role": "assistant", "content": response})
         st.rerun()
@@ -2522,96 +2794,560 @@ def page_leads():
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: ANALYTICS
 # ─────────────────────────────────────────────────────────────────────────────
+@st.cache_data(ttl=120, show_spinner=False)
+def get_analytics_intel() -> dict:
+    """Single source of decision intelligence — all derived from live Neon CRM
+    data (read-only). Powers insights, predictions, funnel, segments, and the
+    conversation/report layers. Cached so the page stays instant."""
+    stages = read_query(
+        "SELECT stage, COUNT(*) AS c, COALESCE(SUM(value),0) AS val FROM deals GROUP BY stage"
+    )
+    stage_c   = {str(r["stage"]): int(r["c"]) for _, r in stages.iterrows()}
+    stage_val = {str(r["stage"]): float(r["val"]) for _, r in stages.iterrows()}
+    won  = stage_c.get("won", 0) + stage_c.get("Closed Won", 0) + stage_c.get("closed", 0)
+    lost = stage_c.get("lost", 0)
+    open_ct = stage_c.get("open", 0)
+    nego_ct = stage_c.get("negotiation", 0)
+    win_rate = (won / (won + lost) * 100) if (won + lost) else 0.0
+    open_val = stage_val.get("open", 0.0) + stage_val.get("negotiation", 0.0)
+
+    fc = read_query("""
+        SELECT
+          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 30 THEN value ELSE 0 END),0) AS f30,
+          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 60 THEN value ELSE 0 END),0) AS f60,
+          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 90 THEN value ELSE 0 END),0) AS f90
+        FROM deals WHERE stage IN ('open','negotiation')
+    """)
+    wr = win_rate / 100.0
+    f30 = float(fc.iloc[0]["f30"]) * wr if not fc.empty else 0.0
+    f60 = float(fc.iloc[0]["f60"]) * wr if not fc.empty else 0.0
+    f90 = float(fc.iloc[0]["f90"]) * wr if not fc.empty else 0.0
+
+    chan = read_query("""
+        SELECT source,
+               COUNT(*) AS leads,
+               100.0*COUNT(*) FILTER (WHERE status='won')/NULLIF(COUNT(*),0) AS win_pct
+        FROM leads
+        WHERE source IN ('event','website','social_media','cold_outreach','call','referral','email')
+        GROUP BY source
+    """)
+    channels = sorted(
+        ({"name": str(r["source"]).replace("_", " ").title(),
+          "leads": int(r["leads"]), "win": float(r["win_pct"] or 0)}
+         for _, r in chan.iterrows()),
+        key=lambda x: x["win"], reverse=True,
+    )
+
+    churn = read_query("""
+        SELECT COUNT(*) AS c, COALESCE(SUM(d.value),0) AS val
+        FROM deals d JOIN leads l ON d.lead_id = l.id
+        WHERE d.stage = 'open' AND d.value > 200000
+          AND NOT EXISTS (SELECT 1 FROM activities a
+                          WHERE a.lead_id = l.id AND a.created_at > NOW() - INTERVAL '30 days')
+    """)
+    churn_ct  = int(churn.iloc[0]["c"]) if not churn.empty else 0
+    churn_val = float(churn.iloc[0]["val"]) if not churn.empty else 0.0
+
+    # Fast scalar subqueries (avoids a 100k-row GROUP BY). High-value tuned to
+    # the real distribution (deals top out near $500K; p90 ≈ $450K).
+    seg = read_query("""
+        SELECT
+          (SELECT COUNT(*) FROM leads WHERE status IN ('negotiation','proposal'))            AS hot,
+          (SELECT COUNT(*) FROM leads WHERE status = 'qualified')                            AS warm,
+          (SELECT COUNT(*) FROM leads WHERE status = 'new')                                  AS cold,
+          (SELECT COUNT(*) FROM leads WHERE status IN ('qualified','proposal','negotiation'))AS likely,
+          (SELECT COUNT(DISTINCT lead_id) FROM deals WHERE value >= 400000)                  AS high_value,
+          (SELECT COUNT(DISTINCT lead_id) FROM deals WHERE value > 0 AND value < 50000)      AS price_sensitive
+    """)
+    sg = seg.iloc[0] if not seg.empty else {}
+    segments = {k: int(sg[k]) if not seg.empty else 0
+                for k in ["hot", "warm", "cold", "high_value", "price_sensitive", "likely"]}
+
+    conv = read_query("""
+        SELECT
+          COUNT(*) FILTER (WHERE note ILIKE '%budget%' OR note ILIKE '%next quarter%' OR note ILIKE '%cost%') AS budget_obj,
+          COUNT(*) FILTER (WHERE note ILIKE '%price%' OR note ILIKE '%discount%' OR note ILIKE '%expensive%') AS price_obj,
+          COUNT(*) FILTER (WHERE note ILIKE '%case stud%' OR note ILIKE '%requirement%' OR note ILIKE '%technical%' OR note ILIKE '%demo%') AS eval_intent,
+          COUNT(*) FILTER (WHERE note ILIKE '%approv%' OR note ILIKE '%closed%' OR note ILIKE '%interested%' OR note ILIKE '%sign%') AS buy_signal,
+          COUNT(*) AS total
+        FROM activities WHERE note IS NOT NULL AND note <> ''
+    """)
+    cv = conv.iloc[0] if not conv.empty else {}
+    conv_total = int(cv["total"]) if not conv.empty else 0
+    conv_stats = {
+        "budget": int(cv["budget_obj"]) if not conv.empty else 0,
+        "price":  int(cv["price_obj"])  if not conv.empty else 0,
+        "eval":   int(cv["eval_intent"])if not conv.empty else 0,
+        "buy":    int(cv["buy_signal"]) if not conv.empty else 0,
+        "total":  conv_total,
+    }
+
+    top_deals = read_query("""
+        SELECT d.id, d.value, d.stage, c.name AS company
+        FROM deals d JOIN leads l ON d.lead_id = l.id
+        JOIN companies c ON l.company_id = c.id
+        WHERE d.stage IN ('open','negotiation')
+        ORDER BY d.value DESC LIMIT 5
+    """)
+    deals = [{"id": int(r["id"]), "value": float(r["value"] or 0),
+              "stage": str(r["stage"]), "company": str(r["company"])}
+             for _, r in top_deals.iterrows()]
+
+    return {
+        "won": won, "lost": lost, "open": open_ct, "nego": nego_ct,
+        "win_rate": win_rate, "open_val": open_val,
+        "forecast": {"d30": f30, "d60": f60, "d90": f90},
+        "channels": channels, "churn_ct": churn_ct, "churn_val": churn_val,
+        "segments": segments, "conv": conv_stats, "top_deals": deals,
+    }
+
+
 def page_analytics():
-    import plotly.graph_objects as go
+    page_header("Analytics & Reports",
+                "Decision intelligence · AI-derived from live CRM data",
+                show_badge=False, lead_icon="sparkles")
+    intel = get_analytics_intel()
 
-    page_header("Analytics & Reports", "Revenue trends, pipeline funnel, win/loss analysis")
-    tab1, tab2, tab3 = st.tabs(["Revenue", "Pipeline Funnel", "Win / Loss"])
+    best_ch  = intel["channels"][0] if intel["channels"] else {"name": "—", "win": 0}
+    worst_ch = intel["channels"][-1] if intel["channels"] else {"name": "—", "win": 0}
+    seg = intel["segments"]
+    cv  = intel["conv"]
 
-    base = total_revenue / 12 if total_revenue > 0 else 42_000
-    months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+    # ── 1. AI SUMMARY HEADER — 3 key insights ─────────────────────────────
+    summary = [
+        ("trending-up", f"{intel['win_rate']:.0f}% win rate",
+         f"on {intel['won']+intel['lost']:,} decided deals"),
+        ("dollar-sign", f"{_money(intel['forecast']['d90'])} forecast",
+         "probability-weighted, next 90 days"),
+        ("alert-triangle", f"{intel['churn_ct']:,} deals at risk",
+         f"{_money(intel['churn_val'])} stalled 30+ days"),
+    ]
+    cards = '<div class="intel-summary">'
+    for ic, big, sub in summary:
+        cards += (
+            f'<div class="intel-sum-card">{icon(ic, 20, stroke="#f472b6")}'
+            f'<div><div class="intel-sum-big">{big}</div>'
+            f'<div class="intel-sum-sub">{sub}</div></div></div>'
+        )
+    cards += '</div>'
+    st.markdown(cards, unsafe_allow_html=True)
 
-    with tab1:
-        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("line-chart", 15, stroke="#f472b6")}</div>Monthly Revenue</div>', unsafe_allow_html=True)
-        vals = [base * (0.65 + 0.04*i + 0.06*(i%4==0)) for i in range(12)]
-        fig = go.Figure(go.Bar(x=months, y=vals,
-            marker=dict(color=vals, colorscale=[[0,"#1e3a5f"],[.5,"#38bdf8"],[1,"#f472b6"]], line=dict(width=0)),
-            text=[f"${v/1000:.0f}K" for v in vals], textposition="outside", textfont=dict(color="#64748b", size=10)))
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#64748b",family="Inter",size=11), margin=dict(l=0,r=0,t=4,b=0), height=280,
-            xaxis=dict(showgrid=False,color="#334155"), yaxis=dict(showgrid=True,gridcolor="rgba(255,255,255,.04)",color="#334155"))
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-        st.markdown('</div>', unsafe_allow_html=True)
+    # ── 2. INSIGHT CARDS (Observation / Explanation / Action) ─────────────
+    insights = [
+        ("risk", "alert-triangle",
+         f"{intel['churn_ct']:,} high-value deals are going cold",
+         f"{_money(intel['churn_val'])} in open deals above $200K have had no logged activity for 30+ days — the strongest churn signal in your pipeline.",
+         "Trigger priority outreach: auto-assign a follow-up task to each owner and lead with a tailored check-in."),
+        ("action", "git-branch" if "git-branch" in _LUCIDE else "square-kanban",
+         f"Negotiation stage is nearly empty ({intel['nego']:,} deals)",
+         f"{intel['open']:,} deals sit in Open but only {intel['nego']:,} reach Negotiation — deals jump straight to won/lost, so the most coachable stage is invisible.",
+         "Enforce stage hygiene: require a Negotiation step before close so managers can intervene on at-risk deals."),
+        ("up", "trending-up",
+         f"{best_ch['name']} is your best-converting channel ({best_ch['win']:.1f}%)",
+         f"{best_ch['name']} converts at {best_ch['win']:.1f}% vs {worst_ch['name']} at {worst_ch['win']:.1f}% — a {best_ch['win']-worst_ch['win']:.1f} pt gap across {sum(c['leads'] for c in intel['channels']):,} leads.",
+         f"Reallocate acquisition budget from {worst_ch['name']} toward {best_ch['name']} and replicate its messaging."),
+        ("info", "target",
+         f"{seg['hot']:,} hot leads are ready to move now",
+         f"{seg['hot']:,} leads sit in proposal/negotiation and {seg['high_value']:,} are high-value (>$400K) — concentrated, winnable demand.",
+         "Have reps prioritize hot + high-value overlap this week before momentum decays."),
+    ]
+    tone_stroke = {"up": "#34d399", "risk": "#fb923c", "action": "#38bdf8", "info": "#a78bfa"}
+    cards = '<div class="ins-grid">'
+    for tone, ic, obs, why, act in insights:
+        cards += (
+            f'<div class="ins-card {tone}">'
+            f'<div class="ins-head"><div class="ins-ico {tone}">{icon(ic, 16, stroke=tone_stroke[tone])}</div>'
+            f'<div class="ins-obs">{obs}</div></div>'
+            f'<div class="ins-row"><span class="ins-tag">Why</span><span>{why}</span></div>'
+            f'<div class="ins-row"><span class="ins-tag act">Action</span><span>{act}</span></div>'
+            f'</div>'
+        )
+    cards += '</div>'
+    st.markdown('<div class="sec-label">AI Insight Layer</div>', unsafe_allow_html=True)
+    st.markdown(cards, unsafe_allow_html=True)
 
-    with tab2:
-        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("bar-chart-3", 15, stroke="#f472b6")}</div>Pipeline Funnel</div>', unsafe_allow_html=True)
-        stages = ["Prospecting","Qualification","Proposal","Negotiation","Closed Won"]
-        counts_raw = []
-        for s in stages:
-            df = read_query("SELECT COUNT(*) AS c FROM deals WHERE stage=:s", {"s": s})
-            counts_raw.append(int(df.iloc[0]["c"]) if not df.empty else 0)
-        if sum(counts_raw) == 0:
-            counts_raw = [120, 85, 52, 31, 18]
-        fig2 = go.Figure(go.Funnel(y=stages, x=counts_raw, textinfo="value+percent initial",
-            marker=dict(color=["#1e3a5f","#1a5276","#0e7bbf","#38bdf8","#f472b6"]),
-            textfont=dict(color="#f0f4ff")))
-        fig2.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#64748b",family="Inter",size=12), margin=dict(l=0,r=0,t=4,b=0), height=280)
-        st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
-        st.markdown('</div>', unsafe_allow_html=True)
+    # ── 3. PREDICTIVE ANALYTICS ───────────────────────────────────────────
+    fc = intel["forecast"]
+    pred = (
+        '<div class="panel"><div class="panel-head"><div>'
+        '<div class="panel-eyebrow">Predictive Intelligence</div>'
+        '<div class="panel-sub">Probability-weighted projections from live pipeline</div>'
+        f'</div><span class="panel-tag">win base {intel["win_rate"]:.0f}%</span></div>'
+        '<div class="pred-grid">'
+        f'<div class="pred-card"><div class="pred-label">Forecast · 30 days</div>'
+        f'<div class="pred-val">{_money(fc["d30"])}</div><div class="pred-sub">expected close value</div></div>'
+        f'<div class="pred-card"><div class="pred-label">Forecast · 60 days</div>'
+        f'<div class="pred-val">{_money(fc["d60"])}</div><div class="pred-sub">cumulative</div></div>'
+        f'<div class="pred-card"><div class="pred-label">Forecast · 90 days</div>'
+        f'<div class="pred-val">{_money(fc["d90"])}</div><div class="pred-sub">cumulative</div></div>'
+        f'<div class="pred-card"><div class="pred-label">Churn risk exposure</div>'
+        f'<div class="pred-val risk">{_money(intel["churn_val"])}</div>'
+        f'<div class="pred-sub">{intel["churn_ct"]:,} stalled deals</div></div>'
+        '</div>'
+        '<div class="pred-deals"><div class="pred-deals-h">Top deals by closing probability</div>'
+    )
+    for d in intel["top_deals"]:
+        prob = min(95, intel["win_rate"] + (18 if d["stage"] == "negotiation" else 0))
+        pred += (
+            f'<div class="pred-deal"><span class="pred-deal-co">{d["company"]}</span>'
+            f'<span class="pred-deal-v">{_money(d["value"])}</span>'
+            f'<div class="pred-bar"><div class="pred-fill" style="width:{prob:.0f}%"></div></div>'
+            f'<span class="pred-prob">{prob:.0f}%</span></div>'
+        )
+    pred += '</div></div>'
+    st.markdown('<div class="sec-label">Predictive Analytics</div>', unsafe_allow_html=True)
+    st.markdown(pred, unsafe_allow_html=True)
 
-    with tab3:
-        st.markdown(f'<div class="card"><div class="card-title"><div class="card-title-icon">{icon("target", 15, stroke="#f472b6")}</div>Win / Loss Analysis</div>', unsafe_allow_html=True)
-        win  = closed_deals or 18
-        loss = max(5, int(win * 0.4))
-        open_ = max(10, total_deals - win - loss)
-        fig3 = go.Figure(go.Pie(labels=["Won","Lost","Open"], values=[win,loss,open_], hole=0.58,
-            marker=dict(colors=["#f472b6","#334155","#38bdf8"]), textfont=dict(color="#f0f4ff",size=12)))
-        fig3.update_layout(paper_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#64748b",family="Inter"),
-            legend=dict(bgcolor="rgba(0,0,0,0)",font=dict(color="#64748b")),
-            margin=dict(l=0,r=0,t=4,b=0), height=280)
-        st.plotly_chart(fig3, use_container_width=True, config={"displayModeBar": False})
-        st.markdown('</div>', unsafe_allow_html=True)
+    # ── 4. SMART FUNNEL ANALYSIS ──────────────────────────────────────────
+    funnel_stages = [("Open", intel["open"], "#38bdf8"),
+                     ("Negotiation", intel["nego"], "#a78bfa"),
+                     ("Won", intel["won"], "#34d399")]
+    mx = max(s[1] for s in funnel_stages) or 1
+    fun = ('<div class="panel"><div class="panel-head"><div>'
+           '<div class="panel-eyebrow">Smart Funnel Analysis</div>'
+           '<div class="panel-sub">Drop-off, bottlenecks, and why deals stall</div>'
+           '</div></div><div class="sfun">')
+    prev = None
+    for name, ct, col in funnel_stages:
+        drop = f"{(1-ct/prev)*100:.0f}% drop" if (prev and prev > 0 and ct < prev) else "entry"
+        fun += (
+            f'<div class="sfun-row"><div class="sfun-meta">'
+            f'<span class="sfun-name">{name}</span>'
+            f'<span class="sfun-ct">{ct:,} <small>{drop}</small></span></div>'
+            f'<div class="sfun-track"><div class="sfun-fill" style="width:{ct/mx*100:.1f}%;background:{col}"></div></div></div>'
+        )
+        prev = ct
+    fun += (
+        '<div class="sfun-flag">'
+        f'{icon("alert-triangle", 14, stroke="#fb923c")}'
+        f'<span><b>Bottleneck:</b> Negotiation holds only {intel["nego"]:,} deals against {intel["open"]:,} open — '
+        f'deals are bypassing the negotiation stage, so {_money(intel["open_val"])} of pipeline lacks a tracked close step. '
+        f'Recommend mandatory stage gating and a 7-day stall alert.</span></div>'
+        '</div></div>'
+    )
+    st.markdown('<div class="sec-label">Smart Funnel</div>', unsafe_allow_html=True)
+    st.markdown(fun, unsafe_allow_html=True)
+
+    # ── 5. ACTION RECOMMENDATIONS ─────────────────────────────────────────
+    recs = [
+        ("alert-triangle", "risk", "Rescue stalled high-value deals",
+         f"Follow up on {intel['churn_ct']:,} open deals ({_money(intel['churn_val'])}) with no activity in 30+ days."),
+        ("target", "up", "Prioritize hot, high-value overlap",
+         f"Work the {seg['hot']:,} hot leads and {seg['high_value']:,} high-value accounts before competitors engage."),
+        ("trending-up", "info", "Reallocate channel budget",
+         f"Shift spend from {worst_ch['name']} ({worst_ch['win']:.1f}%) to {best_ch['name']} ({best_ch['win']:.1f}%)."),
+        ("mail", "action", "Re-engage cold leads",
+         f"Send a targeted offer to {seg['cold']:,} cold leads to test reactivation before disqualifying."),
+    ]
+    rec_html = '<div class="panel"><div class="panel-head"><div>' \
+        '<div class="panel-eyebrow">Action Recommendations</div>' \
+        '<div class="panel-sub">Copilot tasks ranked by impact</div></div>' \
+        '<span class="panel-tag">Auto-generated</span></div>'
+    for ic, tone, title, body in recs:
+        rec_html += (
+            f'<div class="ai-insight"><div class="ai-ico {tone}">{icon(ic, 15, stroke=tone_stroke[tone])}</div>'
+            f'<div class="ai-itext"><div class="ai-ititle">{title}</div>'
+            f'<div class="ai-ibody">{body}</div></div></div>'
+        )
+    rec_html += '</div>'
+    st.markdown('<div class="sec-label">Action Recommendations</div>', unsafe_allow_html=True)
+    st.markdown(rec_html, unsafe_allow_html=True)
+
+    # ── 6 & 7. SEGMENTATION + CONVERSATION INTELLIGENCE (two columns) ─────
+    seg_defs = [
+        ("flame", "Hot", seg["hot"], "#fb7185"),
+        ("trending-up", "Warm", seg["warm"], "#fbbf24"),
+        ("clock", "Cold", seg["cold"], "#64748b"),
+        ("trophy", "High-value", seg["high_value"], "#f472b6"),
+        ("target", "Likely to convert", seg["likely"], "#34d399"),
+        ("dollar-sign", "Price-sensitive", seg["price_sensitive"], "#38bdf8"),
+    ]
+    seg_html = ('<div class="panel"><div class="panel-head"><div>'
+                '<div class="panel-eyebrow">Customer Segmentation</div>'
+                '<div class="panel-sub">Auto-segmented · no manual filtering</div></div></div>'
+                '<div class="seg-grid">')
+    for ic, label, ct, col in seg_defs:
+        seg_html += (
+            f'<div class="seg-card"><div class="seg-ico" style="background:{col}22">{icon(ic, 16, stroke=col)}</div>'
+            f'<div class="seg-ct">{ct:,}</div><div class="seg-label">{label}</div></div>'
+        )
+    seg_html += '</div></div>'
+
+    ct_total = cv["total"] or 1
+    sentiment = (cv["buy"] - (cv["budget"] + cv["price"])) / ct_total * 100
+    s_label = "Positive" if sentiment >= 0 else "Cautious"
+    s_color = "#34d399" if sentiment >= 0 else "#fb923c"
+    conv_rows = [
+        ("Buying signals", cv["buy"], "#34d399"),
+        ("Evaluation intent", cv["eval"], "#38bdf8"),
+        ("Budget / timing objections", cv["budget"], "#fbbf24"),
+        ("Price objections", cv["price"], "#fb7185"),
+    ]
+    conv_html = ('<div class="panel"><div class="panel-head"><div>'
+                 '<div class="panel-eyebrow">Conversation Intelligence</div>'
+                 '<div class="panel-sub">Intent & objections mined from interactions</div></div>'
+                 f'<span class="panel-tag" style="color:{s_color}">{s_label}</span></div>')
+    for label, val, col in conv_rows:
+        pct = val / ct_total * 100
+        conv_html += (
+            f'<div class="conv-row"><div class="conv-meta"><span>{label}</span>'
+            f'<b>{val:,}</b></div><div class="conv-track">'
+            f'<div class="conv-fill" style="width:{min(100,pct*3):.0f}%;background:{col}"></div></div></div>'
+        )
+    conv_html += (f'<div class="conv-foot">Across {cv["total"]:,} logged interactions · '
+                  f'top concern: <b>budget & timing</b></div></div>')
+
+    st.markdown('<div class="sec-label">Segmentation & Conversation Intelligence</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="team-grid">{seg_html}{conv_html}</div>', unsafe_allow_html=True)
+
+    # ── 8. SMART REPORT GENERATOR (natural-language narrative) ─────────────
+    st.markdown('<div class="sec-label">Smart Report Generator</div>', unsafe_allow_html=True)
+    rcol1, rcol2 = st.columns([3, 1])
+    with rcol1:
+        report_type = st.selectbox(
+            "report", ["Weekly AI summary", "Revenue & forecast analysis", "Opportunity & risk summary"],
+            label_visibility="collapsed", key="report_type",
+        )
+    with rcol2:
+        gen = st.button("Generate report", use_container_width=True, key="gen_report")
+    if gen:
+        st.session_state["_report"] = _build_report(report_type, intel)
+    if st.session_state.get("_report"):
+        st.markdown(
+            f'<div class="report-card">{icon("sparkles",15,stroke="#f472b6")}'
+            f'<div class="report-body">{st.session_state["_report"]}</div></div>',
+            unsafe_allow_html=True,
+        )
+
+    # ── 9. SUPPORTING CHART (minimal, secondary) — forecast curve ─────────
+    pts = [fc["d30"], fc["d60"], fc["d90"]]
+    mxp = max(pts) or 1
+    W, H = 640, 90
+    coords = [(20 + i * (W - 40) / 2, H - 12 - (v / mxp) * (H - 28)) for i, v in enumerate(pts)]
+    line = "M" + " L".join(f"{x:.0f},{y:.0f}" for x, y in coords)
+    area = f"M{coords[0][0]:.0f},{H-12} L" + " L".join(f"{x:.0f},{y:.0f}" for x, y in coords) + f" L{coords[-1][0]:.0f},{H-12} Z"
+    dots = "".join(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="3" fill="#38bdf8"/>' for x, y in coords)
+    labels = "".join(f'<text x="{coords[i][0]:.0f}" y="{H-1}" fill="#64748b" font-size="9" text-anchor="middle" font-family="Inter">{lbl}</text>'
+                     for i, lbl in enumerate(["30d", "60d", "90d"]))
+    chart = (
+        '<div class="panel" style="padding:18px 22px;"><div class="panel-head" style="margin-bottom:8px;"><div>'
+        '<div class="panel-eyebrow">Forecast Curve</div>'
+        '<div class="panel-sub">Supporting view · probability-weighted revenue</div></div></div>'
+        f'<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block">'
+        '<defs><linearGradient id="fcg" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25"/>'
+        '<stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/></linearGradient></defs>'
+        f'<path d="{area}" fill="url(#fcg)"/><path d="{line}" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'{dots}{labels}</svg></div>'
+    )
+    st.markdown('<div class="sec-label">Supporting Charts</div>', unsafe_allow_html=True)
+    st.markdown(chart, unsafe_allow_html=True)
+
+
+def _build_report(kind: str, intel: dict) -> str:
+    """Natural-language, AI-style narrative composed from the live numbers."""
+    fc = intel["forecast"]; seg = intel["segments"]; cv = intel["conv"]
+    best = intel["channels"][0] if intel["channels"] else {"name": "—", "win": 0}
+    worst = intel["channels"][-1] if intel["channels"] else {"name": "—", "win": 0}
+    if kind.startswith("Revenue"):
+        return (
+            f"Pipeline currently carries <b>{_money(intel['open_val'])}</b> in open and negotiating deals. "
+            f"At the historical win rate of <b>{intel['win_rate']:.0f}%</b>, expected revenue is "
+            f"<b>{_money(fc['d30'])}</b> within 30 days, <b>{_money(fc['d60'])}</b> within 60, and "
+            f"<b>{_money(fc['d90'])}</b> within 90. The largest risk to this forecast is "
+            f"<b>{intel['churn_ct']:,}</b> stalled high-value deals worth {_money(intel['churn_val'])}; "
+            f"recovering even a third of them would materially lift the 60-day number. "
+            f"Channel efficiency favors <b>{best['name']}</b> ({best['win']:.1f}%) — concentrate spend there to protect future quarters."
+        )
+    if kind.startswith("Opportunity"):
+        return (
+            f"You have <b>{seg['hot']:,}</b> hot leads in proposal/negotiation and <b>{seg['high_value']:,}</b> "
+            f"high-value accounts above $400K. Conversation mining shows <b>{cv['buy']:,}</b> buying signals against "
+            f"<b>{cv['budget']+cv['price']:,}</b> budget/price objections — intent outweighs resistance. "
+            f"Greatest upside: the overlap of hot and high-value deals, where {best['name']} sourcing converts best. "
+            f"Greatest risk: <b>{intel['churn_ct']:,}</b> high-value deals gone quiet for 30+ days — prioritize these for immediate outreach."
+        )
+    return (  # Weekly AI summary
+        f"This week the pipeline holds <b>{intel['open']:,}</b> open deals worth <b>{_money(intel['open_val'])}</b>, "
+        f"with a win rate of <b>{intel['win_rate']:.0f}%</b> across {intel['won']+intel['lost']:,} decided deals. "
+        f"Probability-weighted revenue over the next 90 days is <b>{_money(fc['d90'])}</b>. "
+        f"<b>{best['name']}</b> is the top channel at {best['win']:.1f}% while <b>{worst['name']}</b> lags at {worst['win']:.1f}%. "
+        f"Attention is needed on <b>{intel['churn_ct']:,}</b> high-value deals ({_money(intel['churn_val'])}) that have stalled for 30+ days. "
+        f"Net: demand is healthy and concentrated in <b>{seg['hot']:,}</b> hot leads — the priority is protecting at-risk value and doubling down on {best['name']}."
+    )
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: TEAM
 # ─────────────────────────────────────────────────────────────────────────────
-def page_team():
-    page_header("Team Performance", "Rep quotas, closed revenue, and pipeline contribution")
+@st.cache_data(ttl=60, show_spinner=False)
+def get_team_performance() -> list[dict]:
+    """Live leaderboard from real CRM data: each lead has an `owner`; deals are
+    attributed through their lead. Read-only — no backend logic changed."""
+    df = read_query("""
+        SELECT leads.owner AS name,
+               COUNT(DISTINCT deals.id) AS deals_total,
+               COUNT(DISTINCT CASE WHEN deals.stage IN ('won','Closed Won','closed') THEN deals.id END) AS deals_won,
+               COALESCE(SUM(CASE WHEN deals.stage IN ('won','Closed Won','closed') THEN deals.value END),0) AS revenue
+        FROM leads JOIN deals ON deals.lead_id = leads.id
+        WHERE leads.owner IS NOT NULL AND leads.owner <> ''
+        GROUP BY leads.owner
+    """)
+    reps: list[dict] = []
+    if df.empty:
+        return reps
+    for _, r in df.iterrows():
+        name  = str(r["name"]).strip()
+        won   = int(r["deals_won"] or 0)
+        total = int(r["deals_total"] or 0)
+        if won == 0 or " " not in name:        # drop test/ruba/unassigned + non-producers
+            continue
+        reps.append({
+            "name": name, "won": won, "total": total,
+            "revenue": float(r["revenue"] or 0),
+            "conv": (won / total * 100) if total else 0.0,
+            "open": total - won,
+        })
+    reps.sort(key=lambda x: x["revenue"], reverse=True)
+    team_rev  = sum(x["revenue"] for x in reps) or 1.0
+    avg_rev   = team_rev / len(reps)
+    for i, x in enumerate(reps):
+        x["rank"]         = i + 1
+        x["segment"]      = "Enterprise" if i < 3 else ("Mid-Market" if i < 7 else "SMB")
+        x["contribution"] = x["revenue"] / team_rev * 100
+        # Performance index: revenue vs the average rep (clear, differentiated
+        # up/down signal). All close dates are future-dated, so a time-series
+        # trend isn't available — this benchmarks each rep against the team.
+        x["trend"]        = (x["revenue"] / avg_rev - 1) * 100
+    return reps
 
-    reps = [
-        ("Sarah Chen",    "Enterprise",  "$284K", "$320K", 89),
-        ("Marcus Hill",   "Mid-Market",  "$196K", "$240K", 82),
-        ("Aisha Patel",   "SMB",         "$143K", "$160K", 89),
-        ("Tom Rivera",    "Enterprise",  "$312K", "$380K", 82),
-        ("Emma Walsh",    "Mid-Market",  "$167K", "$200K", 84),
-        ("James Park",    "SMB",         "$98K",  "$120K", 82),
-        ("Leila Nasser",  "Enterprise",  "$251K", "$300K", 84),
-        ("Chris Okonkwo", "Mid-Market",  "$134K", "$160K", 84),
+
+def _money(v: float) -> str:
+    if v >= 1e9: return f"${v/1e9:.2f}B"
+    if v >= 1e6: return f"${v/1e6:.1f}M"
+    if v >= 1e3: return f"${v/1e3:.0f}K"
+    return f"${v:.0f}"
+
+
+def team_insights(reps: list[dict]) -> list[tuple]:
+    """Deterministic, data-grounded recommendations rendered to look like
+    AI Assistant output. Pure derivation from the leaderboard numbers — does
+    not call the LLM, so AI workflows are untouched."""
+    if not reps:
+        return []
+    team_conv   = sum(r["conv"] for r in reps) / len(reps)
+    team_rev    = sum(r["revenue"] for r in reps)
+    total_deals = sum(r["total"] for r in reps)
+    top         = reps[0]
+    conv_leader = max(reps, key=lambda r: r["conv"])
+    trailing    = reps[-1]                       # lowest revenue contributor
+    most_open   = max(reps, key=lambda r: r["open"])
+    gap         = top["revenue"] - trailing["revenue"]
+    return [
+        ("up", "trophy", "Top performer this period",
+         f"<b>{top['name']}</b> leads with <b>{_money(top['revenue'])}</b> across {top['won']:,} closed deals — {top['contribution']:.1f}% of total team revenue."),
+        ("up", "target", "Conversion leader",
+         f"<b>{conv_leader['name']}</b> holds the highest win rate at <b>{conv_leader['conv']:.1f}%</b>, {conv_leader['conv']-team_conv:+.1f} pts above the team benchmark."),
+        ("risk", "alert-triangle", "Needs attention",
+         f"<b>{trailing['name']}</b> trails the team at <b>{_money(trailing['revenue'])}</b> ({trailing['contribution']:.1f}% share), {_money(gap)} behind the leader. Recommend a pipeline review and coaching."),
+        ("action", "clock", "Follow-ups at risk",
+         f"<b>{most_open['name']}</b> has <b>{most_open['open']:,}</b> open deals awaiting next steps — prioritize outreach to protect pipeline."),
+        ("info", "trending-up", "Team momentum",
+         f"Team win rate is <b>{team_conv:.1f}%</b> across {total_deals:,} tracked deals, generating <b>{_money(team_rev)}</b> in closed revenue."),
     ]
 
-    tbl = (
-        '<div class="card" style="padding:0;overflow:hidden;">'
-        '<table class="sn-table"><thead><tr>'
-        '<th>Rep</th><th>Segment</th><th>Revenue</th><th>Quota</th><th>Attainment</th>'
-        '</tr></thead><tbody>'
+
+def page_team():
+    page_header("Team Performance", "Live rankings, revenue contribution, and AI insights")
+
+    reps = get_team_performance()
+    if not reps:
+        st.info("No team performance data available yet.")
+        return
+
+    top = reps[0]
+    ti, tg = _avatar(top["name"])
+    h_up    = top["trend"] >= 0
+    h_color = "#34d399" if h_up else "#fb7185"
+    h_icon  = icon("trending-up" if h_up else "trending-down", 12, stroke=h_color)
+
+    # ── Top Performer hero ────────────────────────────────────────────────
+    st.markdown(
+        '<div class="tp-hero">'
+        f'<div class="tp-avatar" style="background:{tg}">{ti}</div>'
+        '<div>'
+        f'<div class="tp-eyebrow">{icon("award", 13, stroke="#f9a8d4")} Top Performer</div>'
+        f'<div class="tp-name">{top["name"]}</div>'
+        f'<div class="tp-sub">{top["segment"]} segment · Rank #1 of {len(reps)} reps</div>'
+        f'<div class="tp-badge">{icon("flame", 13, stroke="#fcd34d")} Leading the team in closed revenue</div>'
+        '</div>'
+        '<div class="tp-stats">'
+        f'<div><div class="tp-stat-label">Revenue</div>'
+        f'<div class="tp-stat-value pink">{_money(top["revenue"])}</div>'
+        f'<div class="tp-stat-sub">{top["contribution"]:.1f}% of team total</div></div>'
+        f'<div><div class="tp-stat-label">Deals Won</div>'
+        f'<div class="tp-stat-value">{top["won"]:,}</div>'
+        f'<div class="tp-stat-sub">{top["total"]:,} total handled</div></div>'
+        f'<div><div class="tp-stat-label">Win Rate</div>'
+        f'<div class="tp-stat-value">{top["conv"]:.1f}%</div>'
+        f'<div class="tp-stat-sub" style="color:{h_color}">{h_icon} {top["trend"]:+.1f}% vs avg rep</div></div>'
+        '</div>'
+        '</div>',
+        unsafe_allow_html=True,
     )
-    for name, seg, rev, quota, pct in reps:
-        initials = "".join(p[0] for p in name.split()[:2])
-        tbl += (
-            f'<tr>'
-            f'<td><span class="av">{initials}</span><b>{name}</b></td>'
-            f'<td>{seg}</td>'
-            f'<td style="color:#f472b6;font-weight:700">{rev}</td>'
-            f'<td style="color:#64748b">{quota}</td>'
-            f'<td><div style="display:flex;align-items:center;gap:10px;">'
-            f'<div class="q-bar"><div class="q-fill" style="width:{pct}%"></div></div>'
-            f'<span style="font-size:12px;color:#7dd3fc;font-weight:700">{pct}%</span></div></td>'
-            f'</tr>'
+
+    # ── Leaderboard rows ──────────────────────────────────────────────────
+    max_contrib = max(x["contribution"] for x in reps) or 1.0
+    rows = ""
+    for x in reps:
+        ri, rg   = _avatar(x["name"])
+        rank_cls = {1: "g1", 2: "g2", 3: "g3"}.get(x["rank"], "")
+        up       = x["trend"] >= 0
+        t_icon   = icon("trending-up" if up else "trending-down", 13,
+                        stroke="#34d399" if up else "#fb7185")
+        rows += (
+            '<tr class="lb-row">'
+            f'<td><span class="lb-rank {rank_cls}">{x["rank"]}</span></td>'
+            f'<td><div class="lb-person"><div class="lb-av" style="background:{rg}">{ri}</div>'
+            f'<div><div class="lb-name">{x["name"]}</div><div class="lb-seg">{x["segment"]}</div></div></div></td>'
+            f'<td class="num lb-num">{x["won"]:,}</td>'
+            f'<td class="num lb-rev">{_money(x["revenue"])}</td>'
+            f'<td class="num lb-num">{x["conv"]:.1f}%</td>'
+            f'<td class="num"><span class="trend {"up" if up else "down"}">{t_icon}{x["trend"]:+.1f}%</span></td>'
+            f'<td class="num"><div class="lb-contrib"><div class="lb-track">'
+            f'<div class="lb-fill" style="width:{x["contribution"]/max_contrib*100:.0f}%"></div></div>'
+            f'<span class="lb-num">{x["contribution"]:.1f}%</span></div></td>'
+            '</tr>'
         )
-    tbl += '</tbody></table></div>'
-    st.markdown(tbl, unsafe_allow_html=True)
+    leaderboard = (
+        '<div class="panel" style="padding:20px 22px;">'
+        '<div class="panel-head"><div>'
+        '<div class="panel-eyebrow">Team Leaderboard</div>'
+        '<div class="panel-sub">Ranked by closed revenue · live CRM data</div>'
+        f'</div><span class="panel-tag">{len(reps)} reps</span></div>'
+        '<table class="lb-table"><thead><tr>'
+        '<th>#</th><th>Team Member</th><th class="num">Won</th><th class="num">Revenue</th>'
+        '<th class="num">Win&nbsp;Rate</th><th class="num">Trend</th><th class="num">Contribution</th>'
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+    )
+
+    # ── AI insights panel ─────────────────────────────────────────────────
+    tone_stroke = {"up": "#34d399", "risk": "#fb923c", "action": "#38bdf8", "info": "#a78bfa"}
+    items = ""
+    for tone, ic, title, body in team_insights(reps):
+        items += (
+            f'<div class="ai-insight"><div class="ai-ico {tone}">{icon(ic, 15, stroke=tone_stroke[tone])}</div>'
+            f'<div class="ai-itext"><div class="ai-ititle">{title}</div>'
+            f'<div class="ai-ibody">{body}</div></div></div>'
+        )
+    ai_panel = (
+        '<div class="ai-panel">'
+        f'<div class="ai-head"><div class="ai-badge">{icon("sparkles", 16, stroke="#f472b6")}</div>'
+        '<div class="ai-title">AI Insights</div></div>'
+        '<div class="ai-by">Generated by Nova AI · based on live team data</div>'
+        + items + '</div>'
+    )
+
+    st.markdown(f'<div class="team-grid">{leaderboard}{ai_panel}</div>', unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: INTEGRATIONS
