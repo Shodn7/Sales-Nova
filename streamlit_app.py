@@ -747,24 +747,48 @@ def get_count(table_name: str) -> int:
 # METRICS  (backend — untouched)
 # ─────────────────────────────────────────────────────────────────────────────
 def get_pipeline_value() -> float:
-    deals_df = read_query("SELECT * FROM deals WHERE stage = 'open'")
-    if deals_df.empty:
-        return 0.0
-    for col in ["value", "amount", "deal_value", "estimated_value"]:
-        if col in deals_df.columns:
-            return float(deals_df[col].fillna(0).sum())
-    return 0.0
+    # Aggregate in the DB (1 value) instead of pulling ~50k rows over the network.
+    df = read_query("SELECT COALESCE(SUM(value), 0) AS total FROM deals WHERE stage = 'open'")
+    return 0.0 if df.empty else float(df.iloc[0]["total"])
 
 def get_closed_deals_value_and_count():
-    df = read_query("SELECT value, stage FROM deals WHERE stage IN ('Closed Won','won','closed')")
+    df = read_query(
+        "SELECT COALESCE(SUM(value), 0) AS total, COUNT(*) AS cnt "
+        "FROM deals WHERE stage IN ('Closed Won','won','closed')"
+    )
     if df.empty:
         return 0.0, 0
-    return float(df["value"].fillna(0).sum()), len(df)
+    return float(df.iloc[0]["total"]), int(df.iloc[0]["cnt"])
 
-total_leads      = get_count("leads")
-total_deals      = get_count("deals")
-total_revenue, closed_deals = get_closed_deals_value_and_count()
-pipeline_val     = get_pipeline_value()
+@st.cache_data(ttl=60)
+def load_top_metrics() -> dict:
+    # One round-trip for all headline metrics, cached for 60s so Streamlit reruns
+    # (which re-execute the whole script) don't re-query the cloud DB every time.
+    df = read_query("""
+        SELECT
+            (SELECT COUNT(*) FROM leads) AS total_leads,
+            (SELECT COUNT(*) FROM deals) AS total_deals,
+            (SELECT COALESCE(SUM(value),0) FROM deals WHERE stage='open') AS pipeline_val,
+            (SELECT COALESCE(SUM(value),0) FROM deals WHERE stage IN ('Closed Won','won','closed')) AS total_revenue,
+            (SELECT COUNT(*) FROM deals WHERE stage IN ('Closed Won','won','closed')) AS closed_deals
+    """)
+    if df.empty:
+        return {"total_leads": 0, "total_deals": 0, "pipeline_val": 0.0, "total_revenue": 0.0, "closed_deals": 0}
+    r = df.iloc[0]
+    return {
+        "total_leads":   int(r["total_leads"]),
+        "total_deals":   int(r["total_deals"]),
+        "pipeline_val":  float(r["pipeline_val"]),
+        "total_revenue": float(r["total_revenue"]),
+        "closed_deals":  int(r["closed_deals"]),
+    }
+
+_m = load_top_metrics()
+total_leads      = _m["total_leads"]
+total_deals      = _m["total_deals"]
+total_revenue    = _m["total_revenue"]
+closed_deals     = _m["closed_deals"]
+pipeline_val     = _m["pipeline_val"]
 conversion_rate  = (closed_deals / total_deals * 100) if total_deals > 0 else 24.5
 active_reps      = 8
 mrr              = total_revenue * 0.15
@@ -879,21 +903,28 @@ def extract_sources(rag_result: str) -> list[str]:
                 sources.append(src)
     return sources
 
+@st.cache_data(ttl=60)
 def get_crm_context() -> str:
-    low_df = read_query("""
-        SELECT deals.id, deals.value, deals.stage, companies.name AS co
-        FROM deals JOIN leads ON deals.lead_id = leads.id
-        JOIN companies ON leads.company_id = companies.id
-        ORDER BY deals.value ASC LIMIT 1
+    # Lowest + highest deal in a single round-trip, cached so it doesn't re-run
+    # the ORDER BY over ~100k deals on every chat message.
+    df = read_query("""
+        (SELECT 'low' AS kind, deals.id, deals.value, companies.name AS co
+         FROM deals JOIN leads ON deals.lead_id = leads.id
+         JOIN companies ON leads.company_id = companies.id
+         ORDER BY deals.value ASC LIMIT 1)
+        UNION ALL
+        (SELECT 'high' AS kind, deals.id, deals.value, companies.name AS co
+         FROM deals JOIN leads ON deals.lead_id = leads.id
+         JOIN companies ON leads.company_id = companies.id
+         ORDER BY deals.value DESC LIMIT 1)
     """)
-    high_df = read_query("""
-        SELECT deals.id, deals.value, deals.stage, companies.name AS co
-        FROM deals JOIN leads ON deals.lead_id = leads.id
-        JOIN companies ON leads.company_id = companies.id
-        ORDER BY deals.value DESC LIMIT 1
-    """)
-    lowest  = f"ID:{low_df.iloc[0]['id']} {low_df.iloc[0]['co']} ${low_df.iloc[0]['value']:,.0f}" if not low_df.empty else "N/A"
-    highest = f"ID:{high_df.iloc[0]['id']} {high_df.iloc[0]['co']} ${high_df.iloc[0]['value']:,.0f}" if not high_df.empty else "N/A"
+    lowest = highest = "N/A"
+    for _, r in df.iterrows():
+        label = f"ID:{r['id']} {r['co']} ${r['value']:,.0f}"
+        if r["kind"] == "low":
+            lowest = label
+        else:
+            highest = label
     return f"CRM: Leads={total_leads:,}, Deals={total_deals:,}, Pipeline=${pipeline_val:,.0f}, Lowest={lowest}, Highest={highest}"
 
 def get_memory_context() -> str:
@@ -925,7 +956,7 @@ WRITE_KEYWORDS = [
     "update", "update lead", "update deal",
     "move", "move deal", "change stage", "change deal",
     "log a call", "log call", "log activity", "log meeting",
-    "call with lead", "email lead",
+    "call with lead", "email lead", "send email", "email to lead", "send a follow", "send follow",
     "add note", "note for lead", "create task", "add task",
 ]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
@@ -971,6 +1002,34 @@ def classify_message(user_message: str) -> str:
 
 def needs_rag(agent_name: str, user_message: str) -> bool:
     return agent_name in {"CRM Agent", "Lead Qualification Agent", "Follow-up Agent", "Deal Management Agent"}
+
+def draft_email(contact_name: str, company_name: str, topic: str = "") -> dict:
+    """Draft a short professional follow-up email using the RAG templates as reference."""
+    import re
+    try:
+        template_context = search_followup_knowledge.invoke({"query": topic or "follow-up email"})
+    except Exception:
+        template_context = ""
+    prompt = (
+        "Draft a short, professional sales follow-up email.\n"
+        f"Recipient name: {contact_name}\n"
+        f"Company: {company_name}\n"
+        f"Topic/context: {topic or 'general follow-up'}\n"
+        f"Reference templates (adapt tone/structure, do not copy verbatim):\n{template_context}\n\n"
+        "Return EXACTLY in this format:\n"
+        "SUBJECT: <one short subject line>\n"
+        "BODY:\n<2-3 short paragraphs, signed as 'SalesNova Team'>"
+    )
+    raw = get_llm().invoke(prompt).content.strip()
+    subject, body = "Following up", raw
+    m = re.search(r"SUBJECT:\s*(.+)", raw)
+    if m:
+        subject = m.group(1).strip()
+    b = re.search(r"BODY:\s*(.+)", raw, re.DOTALL)
+    if b:
+        body = b.group(1).strip()
+    return {"subject": subject, "body": body}
+
 
 # ── Write preview → confirm → execute ─────────────────────────────────────────
 def handle_write_preview(user_message: str) -> str:
@@ -1080,6 +1139,41 @@ def handle_write_preview(user_message: str) -> str:
             f"- **Company:** {r['company_name']}\n"
             f"- **Task:** {title.title() or 'Follow-up'}\n"
             f"- **Due Date:** {due_date}\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── SEND EMAIL (drafts + logs as an email activity; no real send) ───────────
+    email_match = re.search(r'(?:send\s+)?(?:a\s+)?(?:follow[\s-]?up\s+)?email\s+(?:to\s+)?lead\s+(\d+)(.*)', msg)
+    if email_match:
+        lead_id = int(email_match.group(1))
+        topic   = re.sub(r'^\s*(about|re|regarding)\s+', '', email_match.group(2).strip())
+        df = read_query("""
+            SELECT leads.id, contacts.name AS contact_name, contacts.email AS email,
+                   companies.name AS company_name
+            FROM leads JOIN contacts ON leads.contact_id=contacts.id
+            JOIN companies ON leads.company_id=companies.id
+            WHERE leads.id=:id
+        """, {"id": lead_id})
+        if df.empty:
+            return f"❌ Lead ID {lead_id} not found."
+        r = df.iloc[0]
+        recipient = r["email"] or "—  (no email on file)"
+        draft = draft_email(r["contact_name"], r["company_name"], topic)
+        st.session_state["pending_write"] = {
+            "type": "send_email",
+            "lead_id": lead_id,
+            "recipient": recipient,
+            "subject": draft["subject"],
+            "body": draft["body"],
+        }
+        return (
+            f"📧 **Review — Send Email**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **To:** {r['contact_name']} <{recipient}>\n"
+            f"- **Company:** {r['company_name']}\n\n"
+            f"**Subject:** {draft['subject']}\n\n"
+            f"{draft['body']}\n\n"
+            f"_On confirm: the email is sent (to the demo inbox for safety) and logged as an activity on the lead._\n\n"
             f"Type **yes** to confirm or **cancel** to abort."
         )
 
@@ -1229,6 +1323,40 @@ def execute_pending_write() -> str:
             f"- **Type:** {act_type}\n"
             f"- **Note:** {note}\n\n"
             f"💡 *Next action:* Type `activities` to view the full activity history."
+        )
+
+    if op == "send_email":
+        from datetime import datetime
+        from app.tools.email_tool import send_real_email, email_enabled
+        lead_id   = pending["lead_id"]
+        recipient = pending["recipient"]
+        subject   = pending["subject"]
+        body      = pending["body"]
+
+        # Try a real send (always redirected to DEMO_RECIPIENT for safety).
+        send_line = "_Logged only — real sending is disabled._"
+        if email_enabled():
+            res = send_real_email(recipient, subject, body)
+            if res.get("sent"):
+                send_line = f"📨 **Sent** (delivered to demo inbox: {res['delivered_to']})."
+            else:
+                send_line = f"⚠️ Logged, but real send failed: {res.get('reason')}"
+
+        note = f"Email to {recipient} | Subject: {subject}\n\n{body}"
+        execute_query(
+            "INSERT INTO activities (lead_id, activity_type, note, created_at) VALUES (:lid, 'email', :note, :ts)",
+            {"lid": lead_id, "note": note, "ts": datetime.now().isoformat()}
+        )
+        df = read_query("SELECT id FROM activities WHERE lead_id=:id ORDER BY id DESC LIMIT 1", {"id": lead_id})
+        act_id = int(df.iloc[0]["id"]) if not df.empty else "—"
+        return (
+            f"✅ **Email logged.**\n\n"
+            f"- **Activity ID:** {act_id}\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **To:** {recipient}\n"
+            f"- **Subject:** {subject}\n\n"
+            f"{send_line}\n\n"
+            f"💡 *Next action:* Type `activities` to view the lead's full history."
         )
 
     if op == "create_lead":
@@ -1774,7 +1902,7 @@ def page_dashboard():
 # PAGE: AI ASSISTANT
 # ─────────────────────────────────────────────────────────────────────────────
 def page_ai():
-    page_header("AI Assistant", "GPT-4o-mini · Agentic RAG · FAISS Knowledge Base", show_badge=False)
+    page_header("AI Assistant", "GPT-4o-mini · Agentic RAG · Neon pgvector Knowledge Base", show_badge=False)
 
     quick_actions = [
         ("📊","Pipeline summary"), ("👤","Recent leads"), ("💼","Highest value deal"),
@@ -2135,7 +2263,7 @@ def page_settings():
         st.markdown('<div class="card"><div class="card-title"><div class="card-title-icon">🤖</div>AI Configuration</div>', unsafe_allow_html=True)
         for k, v, d in [
             ("AI Model",           "gpt-4o-mini",             "Language model for agent responses"),
-            ("RAG Knowledge Base", "FAISS · 5 indexes",       "Vector store for sales intelligence"),
+            ("RAG Knowledge Base", "Neon pgvector · 5 tools",  "Vector store for sales intelligence"),
             ("Response Mode",      "Streaming",               "Token-by-token streaming enabled"),
             ("Memory Window",      "Last 6 messages",         "Conversation context retained"),
             ("Agent Routing",      "Auto-detect",             "Manager agent selects best specialist"),
