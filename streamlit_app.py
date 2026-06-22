@@ -51,7 +51,7 @@ st.markdown("""
   --pink-g:  linear-gradient(135deg,#f472b6,#be185d);
   --sky:     #38bdf8;
   --text:    #e2e8f0;
-  --muted:   #9e9e9e;
+  --muted:   #0xFF9E9E9E;
   --dim:     #64748b;
   --r:       12px;
   --r-sm:    8px;
@@ -118,7 +118,7 @@ section[data-testid="stSidebar"] > div > div {
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #9e9e9e !important;
+    color: #0xFF9E9E9E !important;
 }
 
 /* Nav radio → full-width nav list (Linear / HubSpot style) */
@@ -142,7 +142,7 @@ section[data-testid="stSidebar"] .stRadio > div > label {
     padding: 9px 14px !important;
     border-radius: 7px !important;
     cursor: pointer !important;
-    color: #9e9e9e !important;
+    color: #0xFF9E9E9E !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
     transition: background .15s, color .15s !important;
@@ -606,8 +606,7 @@ div[data-testid="stBottom"] > div {
 div[data-testid="stChatMessage"] { background: transparent !important; }
 div[data-testid="stChatMessage"] p,
 div[data-testid="stChatMessage"] span,
-div[data-testid="stChatMessage"] li,
-div[data-testid="stChatMessage"] div { color: #9e9e9e !important; }
+div[data-testid="stChatMessage"] li { color: #9e9e9e !important; }
 div[data-testid="stChatMessage"] strong,
 div[data-testid="stChatMessage"] b { color: #e2e8f0 !important; }
 div[data-testid="stChatInput"] textarea::placeholder { color: #9e9e9e !important; opacity: 1 !important; }
