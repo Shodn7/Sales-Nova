@@ -1252,6 +1252,21 @@ section[data-testid="stMain"] .stButton button:hover {
     border-color: rgba(244,114,182,.35) !important;
     color: #fff !important;
 }
+/* Quick-action chips — dark pink pill, clearly readable (override white default) */
+.st-key-qa_chips .stButton button {
+    background: rgba(244,114,182,.07) !important;
+    border: 1px solid rgba(244,114,182,.22) !important;
+    color: #f9a8d4 !important;
+    border-radius: 20px !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+}
+.st-key-qa_chips .stButton button:hover {
+    background: rgba(244,114,182,.18) !important;
+    border-color: rgba(244,114,182,.45) !important;
+    color: #fff !important;
+}
 
 
 /* Plotly chart background */
@@ -1275,14 +1290,20 @@ def get_llm():
 
 @st.cache_data(ttl=60, show_spinner=False)
 def read_query(query: str, params: dict | None = None) -> pd.DataFrame:
-    """Cached read. Repeated identical reads within the TTL are served from
-    memory instead of round-tripping to Neon. Caches are cleared after any
-    write (execute_query) so data stays fresh."""
-    try:
-        with get_engine().connect() as conn:
-            return pd.read_sql(text(query), conn, params=params)
-    except Exception:
-        return pd.DataFrame()
+    """Read helper. Retries once so a cold Neon connection (auto-suspend wakeup)
+    doesn't surface as empty data — which the agent would otherwise fill with
+    invented numbers."""
+    import time as _t
+    for attempt in range(2):
+        try:
+            with get_engine().connect() as conn:
+                return pd.read_sql(text(query), conn, params=params)
+        except Exception:
+            if attempt == 0:
+                _t.sleep(1.0)   # give Neon a moment to wake, then retry
+                continue
+            return pd.DataFrame()
+    return pd.DataFrame()
 
 def execute_query(query: str, params: dict | None = None) -> None:
     with get_engine().begin() as conn:
@@ -1309,6 +1330,9 @@ def get_metrics() -> dict:
         FROM deals
     """)
     if df.empty:
+        # Don't cache a failed cold-start result — clear so the next rerun retries
+        # instead of showing zeros (which makes the agent invent numbers) for 60s.
+        get_metrics.clear()
         return {"leads": 0, "deals": 0, "won_value": 0.0, "won_count": 0, "open_value": 0.0}
     r = df.iloc[0]
     return {
@@ -2751,18 +2775,15 @@ def page_ai():
         ("list-checks", "Qualification tips"),
         ("lightbulb",   "Coaching advice"),
     ]
-    # HTML anchor chips so Lucide icons render (st.button labels are plain text).
-    # Each chip carries ?ask=<prompt>; the handler at the top of SESSION STATE
-    # routes it into the same chat pipeline as a typed message.
-    chips = '<div class="qa-row">'
-    for ic, label in quick_actions:
-        href = "?ask=" + urllib.parse.quote(label)
-        chips += (
-            f'<a class="qa-chip" href="{href}" target="_self">'
-            f'{icon(ic, 15)}<span>{label}</span></a>'
-        )
-    chips += '</div>'
-    st.markdown(chips, unsafe_allow_html=True)
+    # Real st.button chips → fast in-place rerun (websocket), NOT a full page reload.
+    # Wrapped in a keyed container so the chip styling targets only these buttons.
+    with st.container(key="qa_chips"):
+        qa_cols = st.columns(len(quick_actions))
+        for i, (col, (ic, label)) in enumerate(zip(qa_cols, quick_actions)):
+            with col:
+                if st.button(label, key=f"qa_{i}", use_container_width=True):
+                    st.session_state["_chip_prompt"] = label
+                    st.rerun()
 
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"], avatar=_chat_avatar(msg["role"])):
