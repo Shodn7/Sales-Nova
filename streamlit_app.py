@@ -250,32 +250,6 @@ section[data-testid="stSidebar"][aria-expanded="false"] {
     font-weight: 500;
 }
 
-/* HTML sidebar nav (replaces st.radio so Lucide icons can render) */
-.sb-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 4px 8px;
-}
-.sb-nav-item {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 9px 14px;
-    border-radius: 8px;
-    color: #9e9e9e;
-    font-size: 13.5px;
-    font-weight: 500;
-    text-decoration: none;
-    transition: background .15s var(--ease), color .15s var(--ease);
-}
-.sb-nav-item:hover { background: rgba(255,255,255,.04); color: #e2e8f0; }
-.sb-nav-item.active { background: var(--pink-d); color: #ffffff; font-weight: 600; }
-.sb-nav-item.active .lucide { stroke: #f472b6; }
-.sb-nav-item .lucide { stroke: #9e9e9e; }
-.sb-nav-item:hover .lucide { stroke: #e2e8f0; }
-.sb-nav-item.active:hover .lucide { stroke: #f472b6; }
-
 /* Refresh-data anchor in the sidebar */
 .sb-refresh {
     display: flex;
@@ -319,14 +293,14 @@ section[data-testid="stSidebar"] .stRadio > div {
 section[data-testid="stSidebar"] .stRadio > div > label {
     display: flex !important;
     align-items: center !important;
-    gap: 10px !important;
+    gap: 11px !important;
     /* full width row — pill effect comes from border-radius on the row itself */
     width: 100% !important;
     box-sizing: border-box !important;
     padding: 9px 14px !important;
     border-radius: 7px !important;
     cursor: pointer !important;
-    color: #0xFF9E9E9E !important;
+    color: #9e9e9e !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
     transition: background .15s, color .15s !important;
@@ -336,6 +310,16 @@ section[data-testid="stSidebar"] .stRadio > div > label {
     overflow: hidden !important;
     text-overflow: ellipsis !important;
 }
+/* Lucide icon (background-image set per nth-of-type in Python) */
+section[data-testid="stSidebar"] .stRadio > div > label::before {
+    content: "" !important;
+    width: 18px !important;
+    height: 18px !important;
+    flex-shrink: 0 !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: contain !important;
+}
 /* hide the radio circle widget */
 section[data-testid="stSidebar"] .stRadio > div > label > div:first-child {
     display: none !important;
@@ -344,22 +328,14 @@ section[data-testid="stSidebar"] .stRadio > div > label:hover {
     background: rgba(244,114,182,.08) !important;
     color: #f0f4ff !important;
 }
-/* active row — full-width highlight */
+/* active row — full-width highlight + left accent (inset shadow, so the
+   ::before pseudo stays free for the icon) */
 section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"],
 section[data-testid="stSidebar"] .stRadio > div > label[aria-checked="true"] {
     background: rgba(244,114,182,.14) !important;
     color: #f8faff !important;
     font-weight: 600 !important;
-}
-/* left accent bar on active row */
-section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"]::before,
-section[data-testid="stSidebar"] .stRadio > div > label[aria-checked="true"]::before {
-    content: '';
-    position: absolute;
-    left: 0; top: 18%; bottom: 18%;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--pink);
+    box-shadow: inset 3px 0 0 var(--pink) !important;
 }
 section[data-testid="stSidebar"] .stRadio input { display: none !important; }
 section[data-testid="stSidebar"] .stRadio p {
@@ -1028,7 +1004,11 @@ def get_engine():
 def get_llm():
     return ChatOpenAI(model="gpt-4o-mini", temperature=0.2)
 
+@st.cache_data(ttl=60, show_spinner=False)
 def read_query(query: str, params: dict | None = None) -> pd.DataFrame:
+    """Cached read. Repeated identical reads within the TTL are served from
+    memory instead of round-tripping to Neon. Caches are cleared after any
+    write (execute_query) so data stays fresh."""
     try:
         with get_engine().connect() as conn:
             return pd.read_sql(text(query), conn, params=params)
@@ -1038,33 +1018,44 @@ def read_query(query: str, params: dict | None = None) -> pd.DataFrame:
 def execute_query(query: str, params: dict | None = None) -> None:
     with get_engine().begin() as conn:
         conn.execute(text(query), params or {})
-
-def get_count(table_name: str) -> int:
-    df = read_query(f"SELECT COUNT(*) AS count FROM {table_name}")
-    return 0 if df.empty else int(df.iloc[0]["count"])
+    # Writes invalidate cached reads + metrics so the UI reflects new data.
+    read_query.clear()
+    get_metrics.clear()
 
 # ─────────────────────────────────────────────────────────────────────────────
-# METRICS  (backend — untouched)
+# METRICS — one cached aggregate query instead of 4 full-table scans per rerun
 # ─────────────────────────────────────────────────────────────────────────────
-def get_pipeline_value() -> float:
-    deals_df = read_query("SELECT * FROM deals WHERE stage = 'open'")
-    if deals_df.empty:
-        return 0.0
-    for col in ["value", "amount", "deal_value", "estimated_value"]:
-        if col in deals_df.columns:
-            return float(deals_df[col].fillna(0).sum())
-    return 0.0
-
-def get_closed_deals_value_and_count():
-    df = read_query("SELECT value, stage FROM deals WHERE stage IN ('Closed Won','won','closed')")
+@st.cache_data(ttl=60, show_spinner=False)
+def get_metrics() -> dict:
+    """All dashboard headline numbers in a single aggregate round-trip.
+    Replaces COUNT(*) + two large SELECTs (~80k rows) that previously ran on
+    every script rerun. Aggregation happens in Postgres; one row comes back."""
+    df = read_query("""
+        SELECT
+          (SELECT COUNT(*) FROM leads) AS leads,
+          (SELECT COUNT(*) FROM deals) AS deals,
+          SUM(CASE WHEN stage IN ('Closed Won','won','closed') THEN COALESCE(value,0) ELSE 0 END) AS won_value,
+          SUM(CASE WHEN stage IN ('Closed Won','won','closed') THEN 1 ELSE 0 END)                 AS won_count,
+          SUM(CASE WHEN stage = 'open' THEN COALESCE(value,0) ELSE 0 END)                          AS open_value
+        FROM deals
+    """)
     if df.empty:
-        return 0.0, 0
-    return float(df["value"].fillna(0).sum()), len(df)
+        return {"leads": 0, "deals": 0, "won_value": 0.0, "won_count": 0, "open_value": 0.0}
+    r = df.iloc[0]
+    return {
+        "leads":      int(r["leads"] or 0),
+        "deals":      int(r["deals"] or 0),
+        "won_value":  float(r["won_value"] or 0),
+        "won_count":  int(r["won_count"] or 0),
+        "open_value": float(r["open_value"] or 0),
+    }
 
-total_leads      = get_count("leads")
-total_deals      = get_count("deals")
-total_revenue, closed_deals = get_closed_deals_value_and_count()
-pipeline_val     = get_pipeline_value()
+_m              = get_metrics()
+total_leads      = _m["leads"]
+total_deals      = _m["deals"]
+total_revenue    = _m["won_value"]
+closed_deals     = _m["won_count"]
+pipeline_val     = _m["open_value"]
 conversion_rate  = (closed_deals / total_deals * 100) if total_deals > 0 else 24.5
 active_reps      = 8
 mrr              = total_revenue * 0.15
@@ -1088,22 +1079,13 @@ if st.query_params.get("fab_nav") == "ai":
     st.session_state.page = "AI Assistant"
     st.rerun()
 
-# ── Sidebar nav signal (HTML anchor links carry ?nav=<Page>) ──────────────────
-_VALID_PAGES = {
-    "Dashboard", "AI Assistant", "Sales Pipeline", "Leads & Contacts",
-    "Analytics", "Team", "Integrations", "Settings",
-}
-_nav = st.query_params.get("nav")
-if _nav:
-    st.query_params.clear()
-    if _nav in _VALID_PAGES:
-        st.session_state.page = _nav
-    st.rerun()
-
 # ── Refresh-data signal (?do=refresh) ─────────────────────────────────────────
+# Sidebar navigation is handled in-process by st.radio (fast, no full reload),
+# so there is no ?nav= handler anymore.
 if st.query_params.get("do") == "refresh":
     st.query_params.clear()
-    st.cache_resource.clear()
+    st.cache_data.clear()       # invalidate cached reads + metrics
+    st.cache_resource.clear()   # rebuild engine/LLM
     st.rerun()
 
 # ── Quick-action signal (?ask=<prompt>) → feed into the chat pipeline ──────────
@@ -1139,19 +1121,34 @@ with st.sidebar:
 
     st.markdown('<div class="sb-section">Main Menu</div>', unsafe_allow_html=True)
 
-    # Custom HTML nav so we can render Lucide icons (st.radio labels are plain
-    # text). Each item is an anchor carrying ?nav=<Page>; the handler at the top
-    # of SESSION STATE routes it — the same reliable pattern as the FAB.
-    nav_html = '<nav class="sb-nav">'
-    for label, ic in NAV_ITEMS:
-        active = " active" if label == st.session_state.page else ""
-        href = "?nav=" + urllib.parse.quote(label)
-        nav_html += (
-            f'<a class="sb-nav-item{active}" href="{href}" target="_self">'
-            f'{icon(ic, 18)}<span>{label}</span></a>'
+    # Per-item Lucide icons injected as CSS background data-URIs, mapped by the
+    # radio label order. This lets us keep st.radio's fast IN-PROCESS rerun
+    # (no full-page reload) while still showing professional icons.
+    _icon_rules = []
+    for _i, (_label, _ic) in enumerate(NAV_ITEMS, start=1):
+        _svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" '
+            'viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round">' + _LUCIDE.get(_ic, "") + '</svg>'
         )
-    nav_html += '</nav>'
-    st.markdown(nav_html, unsafe_allow_html=True)
+        _uri = "data:image/svg+xml," + urllib.parse.quote(_svg, safe="")
+        _icon_rules.append(
+            f'section[data-testid="stSidebar"] .stRadio > div > label:nth-of-type({_i})::before'
+            f'{{background-image:url("{_uri}")}}'
+        )
+    st.markdown("<style>" + "".join(_icon_rules) + "</style>", unsafe_allow_html=True)
+
+    # st.radio drives navigation in-process (fast). Labels are page names; the
+    # icons come from the CSS above.
+    page_names = [label for label, _ in NAV_ITEMS]
+    current = st.session_state.page if st.session_state.page in page_names else page_names[0]
+    selected = st.radio(
+        "nav", page_names, index=page_names.index(current),
+        label_visibility="collapsed", key="sidebar_nav",
+    )
+    if selected != st.session_state.page:
+        st.session_state.page = selected
+        st.rerun()
 
     st.markdown(
         '<div class="sb-footer">'
@@ -1940,9 +1937,12 @@ def render_sources(sources: list[str]) -> None:
     st.markdown(f'<div style="margin-top:8px">{pills}</div>', unsafe_allow_html=True)
 
 def word_stream(text: str):
-    for word in text.split():
-        yield word + " "
-        time.sleep(0.018)
+    # Stream in small word batches with a tiny delay — keeps the "typing" feel
+    # without adding seconds of artificial latency on long answers.
+    words = text.split()
+    for i in range(0, len(words), 3):
+        yield " ".join(words[i:i + 3]) + " "
+        time.sleep(0.012)
 
 def page_header(title: str, subtitle: str, show_badge: bool = True) -> None:
     now = datetime.now().strftime("%b %d · %H:%M")
