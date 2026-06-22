@@ -583,14 +583,25 @@ div[data-testid="stHorizontalBlock"] div[data-testid="stButton"] button:hover {
 #sn-fab svg { width:24px; height:24px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
 /* ── Streamlit widget overrides ───────────────────────── */
-/* Chat input */
-div[data-testid="stChatInput"] textarea,
+/* Chat input — dark background, pink border */
+div[data-testid="stChatInput"],
 div[data-testid="stChatInput"] > div,
-div[data-testid="stChatInput"] {
+div[data-testid="stChatInput"] textarea,
+div[data-testid="stChatInput"] input,
+.stChatInput,
+.stChatInput > div,
+.stChatInput textarea {
     background: var(--surf) !important;
+    background-color: var(--surf) !important;
     border: 1px solid rgba(244,114,182,.2) !important;
     border-radius: var(--r) !important;
     color: var(--text) !important;
+}
+/* The bottom floating bar Streamlit wraps the chat input in */
+div[data-testid="stBottom"],
+div[data-testid="stBottom"] > div {
+    background: var(--bg) !important;
+    background-color: var(--bg) !important;
 }
 div[data-testid="stChatMessage"] { background: transparent !important; }
 
@@ -1753,18 +1764,20 @@ def page_pipeline():
         ORDER BY deals.value DESC
     """)
 
-    stages = ["Prospecting","Qualification","Proposal","Negotiation","Closed Won"]
-    # default probability per stage
-    stage_prob = {"Prospecting":20,"Qualification":40,"Proposal":60,"Negotiation":80,"Closed Won":100}
-    # accent colour per stage (bar gradient)
-    stage_bar  = {"Prospecting":"#f472b6","Qualification":"#f59e0b",
-                  "Proposal":"#38bdf8","Negotiation":"#38bdf8","Closed Won":"#34d399"}
+    # Display labels mapped to the actual DB stage values
+    # DB has: 'open', 'negotiation', 'won', 'lost'
+    stage_display = ["Open","Negotiation","Won","Lost"]
+    stage_db_key  = {"Open":"open","Negotiation":"negotiation","Won":"won","Lost":"lost"}
+    stage_prob    = {"Open":30,"Negotiation":75,"Won":100,"Lost":0}
+    stage_bar     = {"Open":"#f472b6","Negotiation":"#38bdf8","Won":"#34d399","Lost":"#64748b"}
 
-    stage_map: dict[str, list] = {s: [] for s in stages}
+    stage_map: dict[str, list] = {s: [] for s in stage_display}
     if not deals_df.empty:
         for _, row in deals_df.iterrows():
-            s = str(row.get("stage","Prospecting"))
-            stage_map[s if s in stage_map else "Prospecting"].append(row)
+            raw = str(row.get("stage","")).lower().strip()
+            # map DB value → display label
+            matched = next((d for d, k in stage_db_key.items() if k == raw), "Open")
+            stage_map[matched].append(row)
 
     total_deals = sum(len(v) for v in stage_map.values())
     total_value = deals_df["value"].astype(float).sum() if not deals_df.empty else 0
@@ -1793,13 +1806,13 @@ def page_pipeline():
     # ── Kanban HTML ───────────────────────────────────────────────────────────
     html = '<div class="kb-board">'
 
-    for stage in stages:
+    for stage in stage_display:
         rows   = stage_map[stage]
         count  = len(rows)
         sv     = sum(float(r.get("value",0)) for r in rows)
         prob   = stage_prob[stage]
         bar_c  = stage_bar[stage]
-        closed = stage == "Closed Won"
+        closed = stage in ("Won", "Lost")
 
         # Stage header card
         html += f'''
