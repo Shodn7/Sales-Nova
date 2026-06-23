@@ -17,3 +17,4 @@ db.sqlite3
 
 # Runtime access-control audit log
 access_audit.log
+.DS_Store
