@@ -14,3 +14,6 @@ dist/
 .mypy_cache/
 .ruff_cache/
 db.sqlite3
+
+# Runtime access-control audit log
+access_audit.log

@@ -1,0 +1,260 @@
+Product and Service Catalog
+
+Purpose
+
+This document describes the services, programs, training offerings, and consulting solutions available through SalesNova.
+
+The CRM agent should use this information when:
+
+* Recommending services.
+* Matching customer needs.
+* Generating proposals.
+* Responding to customer questions.
+* Creating follow-up recommendations.
+
+⸻
+
+Service Category: AI Awareness Training
+
+Overview
+
+A short introductory program designed to help employees understand artificial intelligence and its business applications.
+
+Target Audience
+
+* General employees
+* Administrative teams
+* Business teams
+* Non-technical staff
+
+Learning Outcomes
+
+Participants will learn:
+
+* What artificial intelligence is.
+* Common AI use cases.
+* Responsible AI practices.
+* Prompt engineering basics.
+* AI productivity tools.
+
+Typical Duration
+
+1 day
+
+Delivery Options
+
+* Onsite
+* Virtual
+* Hybrid
+
+Recommended For
+
+Organizations beginning their AI journey.
+
+⸻
+
+Service Category: AI Bootcamp
+
+Overview
+
+An intensive practical program focused on developing AI skills through hands-on activities and real-world projects.
+
+Target Audience
+
+* Technical teams
+* Developers
+* Engineers
+* Analysts
+
+Learning Outcomes
+
+Participants will learn:
+
+* AI fundamentals.
+* LLM concepts.
+* Prompt engineering.
+* Workflow automation.
+* Applied AI projects.
+
+Typical Duration
+
+3 to 5 days
+
+Delivery Options
+
+* Onsite
+* Virtual
+* Hybrid
+
+Recommended For
+
+Organizations seeking practical AI implementation skills.
+
+⸻
+
+Service Category: Agentic AI Program
+
+Overview
+
+A specialized program focused on building AI agents and business automation workflows.
+
+Target Audience
+
+* Software teams
+* Innovation teams
+* Technical departments
+
+Learning Outcomes
+
+Participants will learn:
+
+* Multi-agent systems.
+* Retrieval Augmented Generation (RAG).
+* LangGraph workflows.
+* Tool calling.
+* AI automation architecture.
+
+Typical Duration
+
+Customized
+
+Recommended For
+
+Organizations building AI-powered solutions.
+
+⸻
+
+Service Category: Executive AI Workshop
+
+Overview
+
+A leadership-focused workshop designed for executives and decision makers.
+
+Target Audience
+
+* Executives
+* Directors
+* Department heads
+* Business leaders
+
+Learning Outcomes
+
+Participants will learn:
+
+* AI business opportunities.
+* AI transformation strategy.
+* Industry trends.
+* Governance considerations.
+* Investment priorities.
+
+Typical Duration
+
+1 day
+
+Recommended For
+
+Organizations planning AI adoption.
+
+⸻
+
+Service Category: Custom Corporate Training
+
+Overview
+
+Customized training programs designed around customer requirements.
+
+Possible Topics
+
+* Artificial Intelligence
+* Agentic AI
+* Data Analytics
+* Cloud Computing
+* Cybersecurity
+* Software Engineering
+* Digital Transformation
+
+Benefits
+
+* Customized content
+* Industry-specific examples
+* Flexible delivery
+* Tailored outcomes
+
+⸻
+
+Service Selection Guidelines
+
+If customer goal is awareness:
+
+Recommend:
+AI Awareness Training
+
+If customer goal is practical implementation:
+
+Recommend:
+AI Bootcamp
+
+If customer goal is workflow automation:
+
+Recommend:
+Agentic AI Program
+
+If customer goal is executive planning:
+
+Recommend:
+Executive AI Workshop
+
+If customer requirements are unique:
+
+Recommend:
+Custom Corporate Training
+
+⸻
+
+Organization Size Recommendations
+
+Small Teams
+
+1 - 25 participants
+
+Suitable Programs
+
+* AI Awareness
+* Executive Workshop
+
+Medium Teams
+
+26 - 100 participants
+
+Suitable Programs
+
+* AI Bootcamp
+* Corporate Training
+
+Large Organizations
+
+100+ participants
+
+Suitable Programs
+
+* Agentic AI Program
+* Corporate Training
+* Executive Workshop
+
+⸻
+
+CRM Agent Rules
+
+The CRM agent should:
+
+* Recommend services based on business needs.
+* Explain program benefits.
+* Match solutions to customer goals.
+* Suggest next steps.
+
+The CRM agent should not:
+
+* Recommend services without understanding requirements.
+* Invent features.
+* Invent pricing.
+* Promise outcomes not defined in official documentation.
