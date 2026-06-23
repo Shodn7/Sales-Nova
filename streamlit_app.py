@@ -1552,22 +1552,12 @@ def get_memory_context() -> str:
 
 NON_CRM_RESPONSES = {
     "greeting": (
-        "**Welcome to SalesNova AI Assistant!**\n\n"
-        "I'm your intelligent CRM co-pilot. Here's what I can do:\n\n"
-        "**Search & Lookup**\n"
-        "- `search Shahad` · `find lead FutureTech` · `show lead 100027` · `lookup lead Ruba`\n\n"
-        "**Create Records**\n"
-        "- `add Shahad from FutureTech` · `create lead John at Acme budget 50000`\n\n"
-        "**Update Records**\n"
-        "- `update lead 100027 to qualified` · `move deal 5 to Proposal`\n\n"
-        "**Tasks & Activities**\n"
-        "- `create task for lead 100026 due tomorrow` · `log a call with lead 100027`\n\n"
-        "**Reports & Summaries**\n"
-        "- `show pipeline summary` · `activity summary for lead 100026`\n\n"
-        "What would you like to do?"
+        "**SalesNova AI Copilot** — ready to analyze your pipeline.\n\n"
+        "Tell me what to move forward: a deal, a lead, a forecast, or coaching. "
+        "I'll return the answer with insights and recommended next actions."
     ),
-    "smalltalk": "I'm SalesNova AI — your CRM assistant for leads, deals, tasks, and pipeline management. What can I help you with?",
-    "offtopic":  "I specialise in CRM tasks — leads, deals, activities, and pipeline. Try: `show lead 100027` or `pipeline summary`.",
+    "smalltalk": "I'm your SalesNova AI Copilot — focused on revenue. Point me at a lead, a deal, the pipeline, or your team and I'll surface the insight and the next move.",
+    "offtopic":  "That's outside the CRM. I work revenue: leads, deals, pipeline health, forecasts, and coaching. What should we act on?",
 }
 
 WRITE_KEYWORDS = [
@@ -1579,6 +1569,11 @@ WRITE_KEYWORDS = [
     "add note", "note for lead", "create task", "add task",
     "send manager report", "email manager report", "send report to manager", "manager briefing",
 ]
+CALL_BRIEF_TRIGGERS = [
+    "make a call", "call lead", "call customer", "call contact", "call the lead",
+    "dial", "place a call", "place call", "prep call", "prepare to call",
+    "prepare a call", "call brief", "ready to call", "call to lead",
+]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead", "approve", "commit"]
 CANCEL_KEYWORDS  = ["cancel", "no", "stop", "nevermind", "never mind", "abort", "discard"]
@@ -1587,8 +1582,11 @@ DIRECT_DB_TRIGGERS = [
     "search", "find lead", "find leads", "lookup lead", "look up lead",
     "show lead", "show me lead", "get lead",
     "lead id", "lead history", "lead details",
+    "recent leads", "latest leads", "newest leads", "new leads", "recent lead",
     # deal lookup
     "last deal", "lowest deal", "highest deal",
+    "highest value", "most valuable", "biggest deal", "largest deal", "top deal",
+    "lowest value", "smallest deal", "cheapest deal",
     "show deal", "show me deal", "get deal", "deal id",
     # activity / task / notes lookup
     "activities", "activity", "activity summary",
@@ -1597,6 +1595,64 @@ DIRECT_DB_TRIGGERS = [
     # stage history
     "stage history",
 ]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# EMPLOYEE-PERFORMANCE ACCESS CONTROL (Manager/Admin only)
+# ─────────────────────────────────────────────────────────────────────────────
+# Phrases that request sensitive employee/team performance data. Any of these
+# requires Manager verification before data is revealed.
+PROTECTED_TRIGGERS = [
+    "employee performance", "employee report", "employee kpi", "employee scorecard",
+    "agent productivity", "productivity report", "productivity metric", "productivity score",
+    "team performance", "team leaderboard", "leaderboard",
+    "sales rep ranking", "rep ranking", "representative ranking", "sales ranking", "rep performance",
+    "coaching report", "coaching notes",
+    "performance analytics", "performance report", "performance summary", "performance review",
+    "best employee", "best performer", "top performer", "best performing",
+    "worst employee", "worst performer", "worst performing", "lowest performer",
+    "rank the team", "team ranking", "scorecard", "employee kpis",
+]
+# "performance"/"performing" about people is protected, but the same words about
+# pipeline/deals/products are NOT — these contexts keep performance questions open.
+_PERF_SAFE_CONTEXT = ("pipeline", "deal", "funnel", "forecast", "product", "market",
+                      "stock", "portfolio", "campaign", "channel", "revenue trend")
+
+# Authorized Manager/Admin IDs. Override via AUTHORIZED_MANAGER_IDS env
+# (comma-separated). Demo defaults below.
+AUTHORIZED_MANAGER_IDS = {
+    s.strip().upper() for s in os.getenv(
+        "AUTHORIZED_MANAGER_IDS", "MGR-001,MGR-2025,ADMIN-001"
+    ).split(",") if s.strip()
+}
+
+def _looks_like_manager_id(text: str) -> bool:
+    import re
+    t = text.strip()
+    return bool(re.search(r"\b[A-Za-z]{2,5}-?\d{2,}\b", t)) or "manager id" in t.lower() or "admin" in t.lower()
+
+def _extract_manager_id(text: str) -> str:
+    import re
+    cleaned = re.sub(r"(?i)\b(my\s+)?manager\s*id\s*(is|:|=)?\s*", "", text).strip()
+    m = re.search(r"[A-Za-z0-9][A-Za-z0-9\-]{2,}", cleaned)
+    return (m.group(0) if m else cleaned).upper()
+
+def _audit(report, status: str, access: str, user: str = "standard_user") -> None:
+    """Append an access-control audit event (timestamp, user, report, status, access)."""
+    import json
+    entry = {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "user": user,
+        "requested_report": str(report)[:140],
+        "verification": status,
+        "access": access,
+    }
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "access_audit.log"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+    except Exception:
+        pass
+    st.session_state.setdefault("audit_log", []).append(entry)
+
 
 def classify_message(user_message: str) -> str:
     msg = user_message.lower().strip()
@@ -1608,6 +1664,14 @@ def classify_message(user_message: str) -> str:
         return "cancel"
     if any(msg == c or msg.startswith(c) for c in CONFIRM_KEYWORDS):
         return "confirm"
+    # ── Employee-performance access control (gate BEFORE any data routing) ────
+    if st.session_state.get("pending_protected") and _looks_like_manager_id(msg):
+        return "manager_verify"
+    _is_protected = any(t in msg for t in PROTECTED_TRIGGERS) or (
+        ("perform" in msg) and not any(s in msg for s in _PERF_SAFE_CONTEXT)
+    )
+    if _is_protected:
+        return "protected"
     if any(k in msg for k in DELETE_KEYWORDS):
         return "delete"
     # Pasted email thread → email parsing (create lead from email)
@@ -1619,11 +1683,15 @@ def classify_message(user_message: str) -> str:
     # Manager report — flexible: any order of "manager" + "report"/"briefing"
     if "manager" in msg and ("report" in msg or "brief" in msg):
         return "write"
+    # Call-prep workflow → Call Brief (NOT logging a call, which is a write).
+    if not msg.startswith("log") and any(t in msg for t in CALL_BRIEF_TRIGGERS):
+        return "call_brief"
     if any(k in msg for k in WRITE_KEYWORDS):
         return "write"
     if any(t in msg for t in DIRECT_DB_TRIGGERS):
         return "direct_db"
-    if any(msg == g or msg.startswith(g) for g in greetings):
+    # Whole-word match only — otherwise "hi" matches "highest"/"history"/"hide".
+    if any(msg == g or msg.startswith(g + " ") for g in greetings):
         return "greeting"
     if any(s in msg for s in smalltalk):
         return "smalltalk"
@@ -2252,6 +2320,40 @@ def format_agent_result(result: dict) -> str:
     lines = [f"- **{k.replace('_',' ').title()}:** {v}" for k, v in result.items()]
     return "**Action completed.**\n\n" + "\n".join(lines)
 
+_STAGE_PROB = {"open": 30, "negotiation": 75, "won": 100, "lost": 0, "closed": 100}
+
+def _copilot_block(insights: list[str], actions: list[str]) -> str:
+    """Render the enterprise-copilot Insights + Next Actions sections."""
+    out = ""
+    if insights:
+        out += "\n\n**Insights:**\n" + "\n".join(f"• {i}" for i in insights)
+    if actions:
+        out += "\n\n**Next Actions:**\n" + "\n".join(f"• {a}" for a in actions)
+    return out
+
+def _deal_insights(r) -> str:
+    """Data-driven insights + recommended actions for a single deal."""
+    val   = float(r["value"] or 0)
+    stage = str(r["stage"]).lower()
+    prob  = _STAGE_PROB.get(stage, 40)
+    insights, actions = [], []
+    if avg_deal_size:
+        d = (val / avg_deal_size - 1) * 100
+        insights.append(f"Value is {abs(d):.0f}% {'above' if d >= 0 else 'below'} the average open deal (${avg_deal_size:,.0f}).")
+    insights.append(f"Stage '{r['stage']}' implies an estimated **{prob}% win probability**.")
+    if stage in ("open", "negotiation"):
+        insights.append("Deal is still open — revenue at risk until a close step is logged.")
+        actions += ["Schedule an executive follow-up to advance the deal",
+                    "Draft a tailored follow-up email",
+                    "Confirm the decision maker and expected close date"]
+    elif stage in ("won", "closed"):
+        insights.append("Closed-won — secured revenue; protect and expand the account.")
+        actions += ["Trigger onboarding hand-off", "Identify upsell / expansion opportunities"]
+    elif stage == "lost":
+        insights.append("Closed-lost — capture the loss reason for win/loss analysis.")
+        actions += ["Log the loss reason", "Add the account to a re-engagement nurture"]
+    return _copilot_block(insights, actions)
+
 def format_deal_row(r) -> str:
     return (f"- **Deal ID:** {r['id']}\n- **Company:** {r['company_name']}\n"
             f"- **Value:** ${float(r['value']):,.0f}\n- **Stage:** {r['stage']}\n"
@@ -2277,6 +2379,20 @@ def _fetch_lead_full(lead_id: int) -> str:
     # activities count
     df_a = read_query("SELECT COUNT(*) AS c FROM activities WHERE lead_id=:id", {"id": lead_id})
     act_count = int(df_a.iloc[0]["c"]) if not df_a.empty else 0
+    status = str(r["status"]).lower()
+    priority = {
+        "new":         "High — new lead; make first contact within 24 hours",
+        "qualified":   "High — qualified; advance to proposal",
+        "proposal":    "Medium — proposal out; confirm the decision timeline",
+        "negotiation": "High — in negotiation; push to close",
+        "won":         "Won — shift focus to onboarding and upsell",
+        "lost":        "Low — closed-lost; move to nurture",
+    }.get(status, "Medium")
+    insights = [f"Follow-up priority: **{priority}**.",
+                f"Engagement: {act_count} activities · {task_count} open tasks logged."]
+    if act_count == 0:
+        insights.append("No activity logged yet — engagement-gap risk; first touch is overdue.")
+    actions = ["Schedule a follow-up call", "Draft an intro / follow-up email", "Create a next-step task"]
     return (
         f"**Lead ID {lead_id}**\n\n"
         f"- **Contact:** {r['contact_name']}\n"
@@ -2286,8 +2402,8 @@ def _fetch_lead_full(lead_id: int) -> str:
         f"- **Source:** {r['source']}\n"
         f"- **Owner:** {r['owner']}\n"
         f"- **Created:** {str(r['created_at'])[:10]}\n"
-        f"- **Tasks:** {task_count} · **Activities:** {act_count}\n\n"
-        f"Type **activities**, **tasks**, or **deals** to dig deeper."
+        f"- **Tasks:** {task_count} · **Activities:** {act_count}"
+        + _copilot_block(insights, actions)
     )
 
 
@@ -2322,10 +2438,272 @@ def _search_leads_by_name(search_text: str) -> str:
            f"\n\nType `show lead <ID>` to see full details."
 
 
+def _recent_leads(limit: int = 5) -> str:
+    """Most recent leads with an enterprise-copilot insight on follow-up priority."""
+    df = read_query("""
+        SELECT leads.id, leads.status, leads.owner, leads.created_at,
+               contacts.name AS contact_name, companies.name AS company_name
+        FROM leads JOIN contacts ON leads.contact_id=contacts.id
+        JOIN companies ON leads.company_id=companies.id
+        ORDER BY leads.created_at DESC NULLS LAST, leads.id DESC LIMIT :n
+    """, {"n": limit})
+    if df.empty:
+        return "No leads found in the CRM."
+    def _d(v):
+        s = str(v)[:10]
+        return s if s and s != "NaT" else "—"
+    rows = "\n".join(
+        f"- **{r['contact_name']}** @ {r['company_name']} · Status: `{r['status']}` · "
+        f"Owner: {r['owner']} · Created: {_d(r['created_at'])}"
+        for _, r in df.iterrows()
+    )
+    new_ct = int((df["status"].str.lower() == "new").sum())
+    unassigned = int((df["owner"].astype(str).str.lower().isin(["unassigned", "", "none"])).sum())
+    insights = [f"{new_ct} of {len(df)} are still **new** and need a first touch within 24 hours."]
+    if unassigned:
+        insights.append(f"{unassigned} have no owner assigned — routing gap that delays response time.")
+    insights.append("Speed-to-lead is the top win-rate driver; prioritize the newest, highest-fit leads first.")
+    actions = ["Assign owners to any unrouted leads",
+               "Make first contact on all 'new' leads within 24 hours",
+               "Draft an intro email for the top lead",
+               "Create follow-up tasks to lock in next steps"]
+    return f"**{len(df)} Most Recent Leads:**\n\n{rows}" + _copilot_block(insights, actions)
+
+
+def handle_call_brief(user_message: str) -> str:
+    """Prepare a professional Call Brief from the lead's real CRM data.
+    No backend call is placed — status reflects preparation only."""
+    import re
+    msg = user_message.lower()
+
+    # ── Resolve the lead (ID → name → last lead in context) ───────────────────
+    lead_id = None
+    m = re.search(r'(\d{4,})', msg)
+    if m:
+        lead_id = int(m.group(1))
+    else:
+        nm = re.search(r'(?:call|dial|brief)\s+(?:the\s+)?(?:lead|customer|contact)?\s*(.+)', msg)
+        name = (nm.group(1) if nm else "").strip(" .?!")
+        for w in ["now", "please", "asap", "today", "lead", "customer", "contact", "for", "the"]:
+            name = re.sub(rf'\b{w}\b', '', name).strip()
+        if name:
+            df = read_query("""
+                SELECT leads.id FROM leads JOIN contacts ON leads.contact_id=contacts.id
+                JOIN companies ON leads.company_id=companies.id
+                WHERE LOWER(contacts.name) LIKE :q OR LOWER(companies.name) LIKE :q
+                ORDER BY leads.id DESC LIMIT 1
+            """, {"q": f"%{name.lower()}%"})
+            if not df.empty:
+                lead_id = int(df.iloc[0]["id"])
+        if lead_id is None:
+            lead_id = st.session_state.get("last_lead_id")
+    if lead_id is None:
+        return ("**Call workflow initiated.** Which lead should I brief? "
+                "Give me a lead ID or name — e.g. `call lead 100027`.")
+
+    df = read_query("""
+        SELECT leads.id, leads.status, leads.source, leads.owner, leads.created_at,
+               contacts.name AS contact_name, contacts.email, companies.name AS company_name
+        FROM leads JOIN contacts ON leads.contact_id=contacts.id
+        JOIN companies ON leads.company_id=companies.id
+        WHERE leads.id=:id
+    """, {"id": lead_id})
+    if df.empty:
+        return f"**Call workflow initiated.** Lead ID {lead_id} not found — verify the ID and retry."
+    r = df.iloc[0]
+    st.session_state["last_lead_id"] = lead_id
+    status = str(r["status"]).lower()
+    owner = str(r["owner"])
+    owner_missing = owner.lower() in ("unassigned", "none", "", "system")
+
+    # ── Real signals ──────────────────────────────────────────────────────────
+    acts = read_query("SELECT activity_type, note, created_at FROM activities WHERE lead_id=:id ORDER BY created_at DESC LIMIT 5", {"id": lead_id})
+    act_count = int(read_query("SELECT COUNT(*) AS c FROM activities WHERE lead_id=:id", {"id": lead_id}).iloc[0]["c"])
+    last_activity, days_since = None, None
+    if not acts.empty:
+        la = acts.iloc[0]
+        last_activity = f"{la['activity_type']} — {la['note']}"
+        try:
+            d = pd.to_datetime(la["created_at"])
+            days_since = (datetime.now() - d.to_pydatetime().replace(tzinfo=None)).days
+        except Exception:
+            pass
+    deals = read_query("SELECT id, value, stage FROM deals WHERE lead_id=:id AND stage IN ('open','negotiation') ORDER BY value DESC", {"id": lead_id})
+    open_value = float(deals["value"].fillna(0).sum()) if not deals.empty else 0.0
+    task_count = int(read_query("SELECT COUNT(*) AS c FROM tasks WHERE lead_id=:id", {"id": lead_id}).iloc[0]["c"])
+
+    # ── Lead score (heuristic from status + engagement + open value) ──────────
+    score = {"new": 25, "qualified": 55, "proposal": 70, "negotiation": 85, "won": 100, "lost": 15}.get(status, 35)
+    score = min(100, score + min(15, act_count * 3) + (10 if open_value > 0 else 0))
+    band = "Hot" if score >= 70 else ("Warm" if score >= 45 else "Cold")
+
+    # ── Conversation objectives by stage ──────────────────────────────────────
+    objectives = {
+        "new":         ["Confirm fit and the core business problem", "Qualify need, budget, and timeline", "Secure a discovery meeting as the next step"],
+        "qualified":   ["Validate budget and the decision process", "Map stakeholders and the decision maker", "Propose a demo or proposal"],
+        "proposal":    ["Confirm the proposal was reviewed", "Surface and resolve open objections", "Lock a decision timeline"],
+        "negotiation": ["Resolve final objections (pricing/terms)", "Confirm the approval/signature path", "Agree a firm close date"],
+        "won":         ["Confirm onboarding owner and timeline", "Identify upsell/expansion opportunities", "Request a referral or case study"],
+        "lost":        ["Understand the loss reason", "Keep the door open for re-engagement", "Agree a future check-in date"],
+    }.get(status, ["Confirm fit and need", "Qualify budget and timeline", "Agree the next step"])
+
+    # ── Important context (record-specific facts only) ────────────────────────
+    context = []
+    if status in ("new", "qualified"):
+        context.append("Qualification incomplete — budget/decision process not yet confirmed.")
+    context.append(f"Open opportunity: ${open_value:,.0f} across {len(deals)} active deal(s)." if open_value > 0 else "No active deal attached yet.")
+    if last_activity:
+        context.append(f"Last interaction: {last_activity}" + (f" ({days_since}d ago)." if days_since is not None else "."))
+    else:
+        context.append("No prior interactions logged.")
+    if not acts.empty and len(acts) > 1:
+        recent = "; ".join(f"{a['activity_type']} ({str(a['created_at'])[:10]})" for _, a in acts.iloc[1:4].iterrows())
+        context.append(f"Recent activity: {recent}.")
+
+    # ── Risk indicators (only the ones that are actually true) ────────────────
+    risks = []
+    if days_since is None:
+        risks.append("No activity ever logged — first touch is overdue.")
+    elif days_since > 14:
+        risks.append(f"Inactive lead — no activity for {days_since} days.")
+    if open_value == 0:
+        risks.append("No deal value on file — budget not captured.")
+    if task_count == 0:
+        risks.append("No follow-up task scheduled.")
+    if owner_missing:
+        risks.append("Lead is unassigned — no owner accountable.")
+    risks.append("Decision maker not identified in CRM.")
+
+    # ── Suggested opening + next step ─────────────────────────────────────────
+    first = str(r["contact_name"]).split()[0]
+    intro = "this is your SalesNova account team" if owner_missing else f"this is {owner} from SalesNova"
+    opening = (f"\"Hi {first}, {intro} — I'm reaching out about "
+               f"{r['company_name']}'s evaluation. Do you have a few minutes to align on where "
+               f"things stand and what you'd need to move forward?\"")
+    next_step = "After the call, log the outcome as an activity and create a follow-up task with a concrete next date."
+
+    def _b(items): return "\n".join(f"- {i}" for i in items)
+    return (
+        f"**Call brief prepared — ready to place call.** (Lead {lead_id})\n\n"
+        f"**Contact Information**\n"
+        f"- Name: {r['contact_name']}\n"
+        f"- Company: {r['company_name']}\n"
+        f"- Status: {r['status']}\n"
+        f"- Lead Score: {score}/100 ({band})\n"
+        f"- Last Activity: " + (f"{last_activity} ({days_since}d ago)" if last_activity and days_since is not None else (last_activity or "none logged")) + "\n\n"
+        f"**Conversation Objectives**\n{_b(objectives)}\n\n"
+        f"**Important Context**\n{_b(context)}\n\n"
+        f"**Risk Indicators**\n{_b(risks)}\n\n"
+        f"**Suggested Opening**\n{opening}\n\n"
+        f"**Suggested Next Step**\n- {next_step}"
+    )
+
+
+ACCESS_RESTRICTED_MSG = (
+    "**Access Restricted**\n\n"
+    "Employee performance reports contain confidential management information.\n\n"
+    "**Required Role:** Manager or Administrator\n\n"
+    "To continue, please enter your **Manager ID** for verification.\n\n"
+    "_Awaiting Manager Verification..._"
+)
+ACCESS_DENIED_MSG = (
+    "**Access Denied**\n\n"
+    "The provided Manager ID could not be verified.\n\n"
+    "Please enter a valid Manager ID, or contact your system administrator."
+)
+
+def _detect_employee_name(text: str):
+    import re
+    for pat in (r'(?:for|on|about|of)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)',
+                r'how\s+is\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)',
+                r'is\s+([A-Z][a-z]+)\s+performing'):
+        m = re.search(pat, text)
+        if m:
+            name = m.group(1).strip()
+            if name.lower() not in ("the", "team", "everyone", "all", "my", "our", "sales"):
+                return name
+    return None
+
+def _employee_perf_report(name=None) -> str:
+    reps = get_team_performance()
+    if not reps:
+        return "No employee performance data is available."
+    if name:
+        match = next((r for r in reps if name.lower() in r["name"].lower()), None)
+        if not match:
+            return (f"No performance record found for **{name}**. "
+                    f"Verify the name, or request the full team report.")
+        r = match
+        up = r["trend"] >= 0
+        return (
+            f"**Employee Performance Scorecard — {r['name']}**\n\n"
+            f"- Rank: #{r['rank']} of {len(reps)}\n"
+            f"- Segment: {r['segment']}\n"
+            f"- Revenue: {_money(r['revenue'])} ({r['contribution']:.1f}% of team total)\n"
+            f"- Deals Won: {r['won']:,} of {r['total']:,} ({r['conv']:.0f}% win rate)\n"
+            f"- Performance vs average rep: {r['trend']:+.1f}%\n\n"
+            f"**Insights:**\n"
+            f"- {'Above' if up else 'Below'} the average rep by {abs(r['trend']):.1f}% on closed revenue.\n"
+            f"- Win rate of {r['conv']:.0f}% across {r['total']:,} tracked deals.\n\n"
+            f"**Recommended Actions:**\n"
+            f"- {'Recognize performance and capture best practices to share' if up else 'Schedule a coaching session and pipeline review'}.\n"
+            f"- Set next-period targets against the team benchmark."
+        )
+    lines = [
+        f"{r['rank']}. **{r['name']}** ({r['segment']}) — {_money(r['revenue'])} · "
+        f"{r['won']:,} won · {r['conv']:.0f}% win · {r['contribution']:.1f}% of team"
+        for r in reps
+    ]
+    top, low = reps[0], reps[-1]
+    return (
+        "**Team Performance Report — Leaderboard**\n\n" + "\n".join(lines) +
+        f"\n\n**Insights:**\n"
+        f"- Top performer: **{top['name']}** ({_money(top['revenue'])}, {top['contribution']:.1f}% of team).\n"
+        f"- Needs attention: **{low['name']}** ({_money(low['revenue'])}, {low['contribution']:.1f}% of team).\n\n"
+        f"**Recommended Actions:**\n"
+        f"- Recognize {top['name']}; schedule a coaching/pipeline review with {low['name']}."
+    )
+
+def _generate_protected_report(request_text: str) -> str:
+    return _employee_perf_report(_detect_employee_name(request_text or ""))
+
+def handle_protected_request(user_message: str) -> str:
+    """Gate sensitive employee-performance data behind manager verification."""
+    if st.session_state.get("manager_verified"):
+        _audit(user_message, status="session-verified", access="granted",
+               user=st.session_state.get("manager_id", "manager"))
+        return _generate_protected_report(user_message)
+    st.session_state["pending_protected"] = user_message
+    _audit(user_message, status="unverified", access="restricted")
+    return ACCESS_RESTRICTED_MSG
+
+def handle_manager_verify(user_message: str) -> str:
+    pending = st.session_state.get("pending_protected")
+    mid = _extract_manager_id(user_message)
+    if mid in AUTHORIZED_MANAGER_IDS:
+        st.session_state["manager_verified"] = True
+        st.session_state["manager_id"] = mid
+        st.session_state["pending_protected"] = None
+        _audit(pending, status=f"verified:{mid}", access="granted", user=mid)
+        report = _generate_protected_report(pending)
+        return (
+            "**Manager verification successful.**\n\n"
+            "**Access Level:** Manager\n\n"
+            "Generating requested employee performance report...\n\n"
+            "---\n\n" + report
+        )
+    _audit(pending, status=f"failed:{mid}", access="denied", user=mid)
+    return ACCESS_DENIED_MSG
+
+
 def handle_direct_db(user_message: str) -> str:
     import re
     msg  = user_message.lower().strip()
     orig = user_message.strip()
+
+    # ── Recent / latest leads ─────────────────────────────────────────────────
+    if any(t in msg for t in ("recent lead", "recent leads", "latest lead", "newest lead", "new leads")):
+        return _recent_leads()
 
     # ── Show / lookup lead by numeric ID ──────────────────────────────────────
     # Matches: "show lead 100027", "lead 100027", "lookup lead 100027", "lead id 100027"
@@ -2416,16 +2794,16 @@ def handle_direct_db(user_message: str) -> str:
     if deal_id_m:
         deal_id = int(deal_id_m.group(1))
         df = read_query(deal_query + " WHERE deals.id=:id", {"id": deal_id})
-        return f"**Deal {deal_id}:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else f"Deal ID {deal_id} not found."
+        return f"**Deal {deal_id}:**\n\n{format_deal_row(df.iloc[0])}{_deal_insights(df.iloc[0])}" if not df.empty else f"Deal ID {deal_id} not found."
     if "last deal"    in msg:
         df = read_query(deal_query + " ORDER BY deals.id DESC LIMIT 1")
-        return f"**Last Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
-    if "lowest deal"  in msg:
+        return f"**Last Deal:**\n\n{format_deal_row(df.iloc[0])}{_deal_insights(df.iloc[0])}" if not df.empty else "No deals found."
+    if any(t in msg for t in ("lowest deal", "lowest value", "smallest deal", "cheapest deal")):
         df = read_query(deal_query + " ORDER BY deals.value ASC LIMIT 1")
-        return f"**Lowest Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
-    if "highest deal" in msg:
+        return f"**Lowest-Value Deal:**\n\n{format_deal_row(df.iloc[0])}{_deal_insights(df.iloc[0])}" if not df.empty else "No deals found."
+    if any(t in msg for t in ("highest deal", "highest value", "most valuable", "biggest deal", "largest deal", "top deal")):
         df = read_query(deal_query + " ORDER BY deals.value DESC LIMIT 1")
-        return f"**Highest Deal:**\n\n{format_deal_row(df.iloc[0])}" if not df.empty else "No deals found."
+        return f"**Highest-Value Deal:**\n\n{format_deal_row(df.iloc[0])}{_deal_insights(df.iloc[0])}" if not df.empty else "No deals found."
 
     # ── Context-aware follow-up (last_lead_id) ─────────────────────────────────
     last_lead_id = st.session_state.get("last_lead_id")
@@ -2467,56 +2845,75 @@ def run_manager_agent(user_message: str) -> dict:
     rag_context    = run_rag_for_agent(selected_agent, user_message) if selected_agent != "Reporting Agent" else "Not needed."
     sources        = extract_sources(rag_context) if selected_agent != "Reporting Agent" else []
     memory_context = get_memory_context()
-    crm_context    = get_crm_context()
+    # Only surface global CRM totals when the user is asking something aggregate
+    # (pipeline/forecast/totals). For record- or strategy-scoped questions, omit
+    # them so the copilot doesn't pad answers with unrelated business metrics.
+    _t = user_message.lower()
+    _wants_totals = needs_data_query(user_message) or any(
+        w in _t for w in ("pipeline", "forecast", "total", "overall", "how many", "summary", "revenue", "metrics", "dashboard")
+    )
+    crm_context = get_crm_context() if _wants_totals else "Not needed — answer from the specific record/context only; do NOT cite global totals."
 
     # For analytical questions, run a safe live SQL query. If it succeeds, answer
     # directly from the rows with a focused prompt (no greeting example to fall back to).
     if needs_data_query(user_message):
         query_result = run_analytical_query(user_message)
         if query_result.get("ok"):
-            focused_prompt = f"""You are SalesNova CRM Assistant. Answer the user's question using ONLY the live query results below — these are real rows from the CRM database.
+            focused_prompt = f"""You are **SalesNova AI Copilot**, an enterprise CRM analyst (think Salesforce Einstein / Gong). Answer using ONLY the live query results below — real rows from the CRM database.
 
 User question: {user_message}
 
 Live query results:
 {format_query_result(query_result)}
 
-Rules:
-- Answer the question directly and concisely using the rows above.
-- If it says 0 matching rows, state clearly that NO records match the criteria. Do NOT say the data is unavailable, and do NOT greet the user.
-- Use bullet points for lists. Format money with commas and a $ sign.
-- End with one short, relevant next-step question."""
+Respond as an enterprise copilot, never as a search tool. Do NOT greet or show help menus.
+Structure:
+**[Direct answer from the rows above]**
+**Key Metrics:** the figures that matter (format money with $ and commas).
+**Insights:** risks, opportunities, bottlenecks, and revenue impact drawn from the data.
+**Recommended Actions:** 2–4 concrete next steps.
+If 0 rows match, state plainly that no records match the criteria (not "unavailable"), and recommend how to broaden the search."""
             response = get_llm().invoke(focused_prompt).content
             return {"agent": selected_agent, "response": response, "sources": sources}
 
     live_query_context = "Not needed."
-    prompt = f"""You are SalesNova CRM Assistant — a professional sales operations AI. Respond only about CRM tasks.
-If the user sends a greeting or casual message, respond in one sentence and redirect to CRM tasks.
+    prompt = f"""You are **SalesNova AI Copilot** — an enterprise-grade CRM analyst and sales manager, comparable to Salesforce Einstein, HubSpot AI, Microsoft Dynamics Copilot, and Gong Revenue Intelligence. You ANALYZE the business; you never behave like a database search tool.
 
 User request: {user_message}
-Selected specialist agent: {selected_agent}
+Selected specialist: {selected_agent}
 Conversation memory (last 3 turns): {memory_context}
 Live CRM database: {crm_context}
-Live query results (real rows from the database for this question): {live_query_context}
+Live query results (real rows for this question): {live_query_context}
 Sales knowledge base (RAG): {rag_context}
 
-Response rules:
-- Always respond as a professional CRM assistant, not a general chatbot.
-- Keep responses structured: use bullet points or short paragraphs.
-- For CRM questions: reference the live database numbers above — pull actual figures each time, never reuse numbers from prior turns.
-- When "Live query results" are provided, base your answer ONLY on those rows. If it says 0 matching rows, state clearly that no records match the criteria — do NOT say the data is unavailable.
-- For sales strategy questions: use the RAG knowledge base above.
-- Never invent leads, deals, or policies that are not in the context.
-- If an email or follow-up template is available in RAG, use it directly — do not ask for more info.
-- If something critical is missing (like a client name), ask for only that one thing.
-- If the message is short or ambiguous and doesn't map to any CRM action, ask a brief clarifying question.
-- End every response with a clear next action or question to move the sales process forward.
+How you operate:
+- Be professional, concise, executive-level, and action-oriented. Assume the user wants the task EXECUTED, not explained. Avoid filler; never repeat your capabilities.
+- NEVER greet, NEVER show capability menus. Answer the actual request.
+- SCOPE THE DATA: include ONLY information relevant to the requested record or action. Do NOT include global metrics (total leads, total deals, pipeline value, revenue forecasts) unless the user EXPLICITLY asks for them. If the user asks about one lead or deal, report only that record's figures.
+- Ground every number in the live data above. Never invent records, policies, or figures, and never reuse numbers from earlier turns.
+- If "Live query results" are provided, use ONLY those rows. If 0 rows match, state plainly that no records match (do NOT say data is unavailable).
+- INSIGHTS MUST BE RECORD-SPECIFIC FACTS, not generic advice. Good: "No activity logged for 14 days", "Budget field is empty", "Qualification stage not completed". Bad: "Timely engagement is important", "Following up is recommended". If you have no specific fact, omit the insight.
+- NO FAKE ACTIONS: never claim something happened that didn't. Don't say "Calling now", "Email sent", "Meeting scheduled". Say "Call brief prepared", "Email draft generated", "Task prepared", "Ready to place call".
+- If information is missing, make a smart assumption and proceed — state it. Ask AT MOST one question, only if truly blocked.
+- For coaching requests, deliver real coaching: specific, prioritized rules and the current bottleneck — never ask the user to specify a task.
+- Use RAG for strategy/template questions; if a template exists, use it directly.
 
-Examples of professional response STYLE (always substitute real numbers from context, never placeholders):
-- Greeting → "Welcome to SalesNova. You have [actual lead count] active leads and a pipeline value of [actual value]. How can I help — leads, deals, reports, or follow-ups?"
-- Lead question → "Based on your CRM data, here are the relevant leads: [details]. Recommended next action: schedule a follow-up call within 48 hours."
-- Report request → "Here is your pipeline summary: [actual numbers]. Do you want a breakdown by owner or source?"
-- Ambiguous → "I'm not sure what you'd like to do — could you clarify? For example: check a lead, update a deal, or view a report." """
+Every response answers: (1) What is happening? (2) Why does it matter? (3) What to do next?
+
+Structure (omit a section only if it genuinely doesn't apply; do NOT pad):
+**[Action Status — what you did, e.g. "Pulled the record" / "Draft generated" — no fake actions]**
+
+**Record Information:** only the relevant record's fields (name, status, value, stage, owner, dates).
+
+**Insights:** record-specific facts (risks/opportunities grounded in this data).
+
+**Risks:** concrete risk indicators true for this record (inactive N days, missing budget, no follow-up, unassigned).
+
+**Recommended Actions:** 2–4 concrete next steps.
+
+**Suggested Next Step:** the single best next action.
+
+Write like a revenue analyst — specific, data-driven, decisive."""
     response = get_llm().invoke(prompt).content
     return {"agent": selected_agent, "response": response, "sources": sources}
 
@@ -2855,7 +3252,7 @@ def page_ai():
             st.session_state.pop("pending_clarification", None)
 
         msg_type = classify_message(prompt)
-        streamed = msg_type not in ("cancel", "confirm", "delete", "direct_db", "write")
+        streamed = msg_type not in ("cancel", "confirm", "delete", "direct_db", "write", "call_brief", "protected", "manager_verify")
         with st.chat_message("assistant", avatar=_chat_avatar("assistant")):
             # Typing indicator (smooth Lucide loader) while the answer is prepared
             typing = st.empty()
@@ -2877,6 +3274,12 @@ def page_ai():
                 response = handle_delete(prompt)
             elif msg_type == "direct_db":
                 response = handle_direct_db(prompt)
+            elif msg_type == "call_brief":
+                response = handle_call_brief(prompt)
+            elif msg_type == "protected":
+                response = handle_protected_request(prompt)
+            elif msg_type == "manager_verify":
+                response = handle_manager_verify(prompt)
             elif msg_type == "write":
                 response = handle_write_preview(prompt)
             else:
@@ -3052,34 +3455,35 @@ def page_leads():
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE: ANALYTICS
 # ─────────────────────────────────────────────────────────────────────────────
-@st.cache_data(ttl=120, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner="Nova is analyzing your CRM…")
 def get_analytics_intel() -> dict:
     """Single source of decision intelligence — all derived from live Neon CRM
     data (read-only). Powers insights, predictions, funnel, segments, and the
     conversation/report layers. Cached so the page stays instant."""
-    stages = read_query(
-        "SELECT stage, COUNT(*) AS c, COALESCE(SUM(value),0) AS val FROM deals GROUP BY stage"
-    )
-    stage_c   = {str(r["stage"]): int(r["c"]) for _, r in stages.iterrows()}
-    stage_val = {str(r["stage"]): float(r["val"]) for _, r in stages.iterrows()}
-    won  = stage_c.get("won", 0) + stage_c.get("Closed Won", 0) + stage_c.get("closed", 0)
-    lost = stage_c.get("lost", 0)
-    open_ct = stage_c.get("open", 0)
-    nego_ct = stage_c.get("negotiation", 0)
-    win_rate = (won / (won + lost) * 100) if (won + lost) else 0.0
-    open_val = stage_val.get("open", 0.0) + stage_val.get("negotiation", 0.0)
-
-    fc = read_query("""
+    # One scan of `deals` covers stage mix, probability-weighted forecast
+    # windows, and value-based segments (fewer Neon round-trips = faster).
+    dealagg = read_query("""
         SELECT
-          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 30 THEN value ELSE 0 END),0) AS f30,
-          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 60 THEN value ELSE 0 END),0) AS f60,
-          COALESCE(SUM(CASE WHEN expected_close_date < CURRENT_DATE + 90 THEN value ELSE 0 END),0) AS f90
-        FROM deals WHERE stage IN ('open','negotiation')
+          COUNT(*) FILTER (WHERE stage IN ('won','Closed Won','closed'))   AS won,
+          COUNT(*) FILTER (WHERE stage = 'lost')                           AS lost,
+          COUNT(*) FILTER (WHERE stage = 'open')                           AS open_ct,
+          COUNT(*) FILTER (WHERE stage = 'negotiation')                    AS nego,
+          COALESCE(SUM(value) FILTER (WHERE stage IN ('open','negotiation')),0) AS open_val,
+          COALESCE(SUM(CASE WHEN stage IN ('open','negotiation') AND expected_close_date < CURRENT_DATE + 30 THEN value ELSE 0 END),0) AS f30,
+          COALESCE(SUM(CASE WHEN stage IN ('open','negotiation') AND expected_close_date < CURRENT_DATE + 60 THEN value ELSE 0 END),0) AS f60,
+          COALESCE(SUM(CASE WHEN stage IN ('open','negotiation') AND expected_close_date < CURRENT_DATE + 90 THEN value ELSE 0 END),0) AS f90,
+          COUNT(DISTINCT lead_id) FILTER (WHERE value >= 400000)           AS high_value,
+          COUNT(DISTINCT lead_id) FILTER (WHERE value > 0 AND value < 50000) AS price_sensitive
+        FROM deals
     """)
+    d0 = dealagg.iloc[0]
+    won, lost = int(d0["won"]), int(d0["lost"])
+    open_ct, nego_ct = int(d0["open_ct"]), int(d0["nego"])
+    win_rate = (won / (won + lost) * 100) if (won + lost) else 0.0
+    open_val = float(d0["open_val"])
     wr = win_rate / 100.0
-    f30 = float(fc.iloc[0]["f30"]) * wr if not fc.empty else 0.0
-    f60 = float(fc.iloc[0]["f60"]) * wr if not fc.empty else 0.0
-    f90 = float(fc.iloc[0]["f90"]) * wr if not fc.empty else 0.0
+    f30, f60, f90 = float(d0["f30"]) * wr, float(d0["f60"]) * wr, float(d0["f90"]) * wr
+    hv_ct, ps_ct = int(d0["high_value"]), int(d0["price_sensitive"])
 
     chan = read_query("""
         SELECT source,
@@ -3106,20 +3510,21 @@ def get_analytics_intel() -> dict:
     churn_ct  = int(churn.iloc[0]["c"]) if not churn.empty else 0
     churn_val = float(churn.iloc[0]["val"]) if not churn.empty else 0.0
 
-    # Fast scalar subqueries (avoids a 100k-row GROUP BY). High-value tuned to
-    # the real distribution (deals top out near $500K; p90 ≈ $450K).
-    seg = read_query("""
+    # Lead-status segments in one scan; value segments come from the deals scan.
+    # High-value tuned to the real distribution (deals top out near $500K, p90 ≈ $450K).
+    leadagg = read_query("""
         SELECT
-          (SELECT COUNT(*) FROM leads WHERE status IN ('negotiation','proposal'))            AS hot,
-          (SELECT COUNT(*) FROM leads WHERE status = 'qualified')                            AS warm,
-          (SELECT COUNT(*) FROM leads WHERE status = 'new')                                  AS cold,
-          (SELECT COUNT(*) FROM leads WHERE status IN ('qualified','proposal','negotiation'))AS likely,
-          (SELECT COUNT(DISTINCT lead_id) FROM deals WHERE value >= 400000)                  AS high_value,
-          (SELECT COUNT(DISTINCT lead_id) FROM deals WHERE value > 0 AND value < 50000)      AS price_sensitive
+          COUNT(*) FILTER (WHERE status IN ('negotiation','proposal'))             AS hot,
+          COUNT(*) FILTER (WHERE status = 'qualified')                             AS warm,
+          COUNT(*) FILTER (WHERE status = 'new')                                   AS cold,
+          COUNT(*) FILTER (WHERE status IN ('qualified','proposal','negotiation')) AS likely
+        FROM leads
     """)
-    sg = seg.iloc[0] if not seg.empty else {}
-    segments = {k: int(sg[k]) if not seg.empty else 0
-                for k in ["hot", "warm", "cold", "high_value", "price_sensitive", "likely"]}
+    l0 = leadagg.iloc[0]
+    segments = {
+        "hot": int(l0["hot"]), "warm": int(l0["warm"]), "cold": int(l0["cold"]),
+        "likely": int(l0["likely"]), "high_value": hv_ct, "price_sensitive": ps_ct,
+    }
 
     conv = read_query("""
         SELECT
