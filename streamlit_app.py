@@ -1282,7 +1282,34 @@ def get_engine():
     if not DATABASE_URL:
         st.error("DATABASE_URL is missing in .env")
         st.stop()
-    return create_engine(DATABASE_URL)
+    # pool_pre_ping drops dead connections (Neon closes idle ones); pool_recycle
+    # refreshes them before Neon's idle timeout so we don't hit stale sockets.
+    return create_engine(
+        DATABASE_URL,
+        pool_pre_ping=True,
+        pool_recycle=280,
+    )
+
+
+@st.cache_resource(show_spinner=False)
+def _keep_neon_warm():
+    """Background heartbeat that pings Neon every 4 min so its free-tier
+    auto-suspend never kicks in. Runs once (cache_resource); the daemon thread
+    dies with the app. A failed ping is swallowed so it never breaks the UI."""
+    import threading
+    import time as _t
+
+    def _ping():
+        while True:
+            try:
+                with get_engine().connect() as conn:
+                    conn.execute(text("SELECT 1"))
+            except Exception:
+                pass
+            _t.sleep(240)
+
+    threading.Thread(target=_ping, daemon=True).start()
+    return True
 
 @st.cache_resource
 def get_llm():
@@ -1343,6 +1370,7 @@ def get_metrics() -> dict:
         "open_value": float(r["open_value"] or 0),
     }
 
+_keep_neon_warm()   # start the heartbeat once so Neon never auto-suspends
 _m              = get_metrics()
 total_leads      = _m["leads"]
 total_deals      = _m["deals"]
