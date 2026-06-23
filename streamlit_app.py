@@ -20,6 +20,9 @@ from app.tools.rag_tools import (
 )
 from app.tools.analytics_tool import run_analytical_query, format_query_result
 
+# Native st.audio_input (Streamlit ≥1.40) — no third-party iframe, fully CSS-stylable
+_VOICE_AVAILABLE = hasattr(st, "audio_input")
+
 # ─────────────────────────────────────────────────────────────────────────────
 # ICON SYSTEM — Lucide (https://lucide.dev), inline SVG, single library
 # One helper, one consistent 24×24 stroke grid. No emojis anywhere in the UI.
@@ -1157,6 +1160,39 @@ div[data-testid="stChatMessage"] b { color: #e2e8f0 !important; }
 div[data-testid="stChatInput"] textarea::placeholder { color: #9e9e9e !important; opacity: 1 !important; }
 div[data-testid="stChatInput"] textarea { color: #e2e8f0 !important; }
 
+/* Voice recorder (native st.audio_input) — collapsed to a bare pink mic icon,
+   sitting just left of the chat send arrow with no background box. */
+.st-key-voice_recorder {
+    position: fixed !important;
+    bottom: 20px !important;       /* same row as the send button */
+    right: 70px !important;        /* just left of the native send arrow */
+    width: 40px !important;
+    height: 40px !important;
+    overflow: hidden !important;   /* clip the timer / waveform / player */
+    z-index: 1000 !important;
+    margin: 0 !important;
+}
+/* Strip ALL backgrounds, borders and boxes from every layer */
+.st-key-voice_recorder,
+.st-key-voice_recorder *,
+.st-key-voice_recorder [data-testid="stAudioInput"],
+.st-key-voice_recorder [data-testid="stAudioInput"] * {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+/* Keep only the record (mic) button; hide timer, waveform, play, download, clear */
+.st-key-voice_recorder [data-testid="stAudioInput"] {
+    min-height: 40px !important;
+    width: 40px !important;
+    overflow: hidden !important;
+}
+.st-key-voice_recorder [data-testid="stAudioInput"] svg { fill: #f472b6 !important; color: #f472b6 !important; }
+.st-key-voice_recorder [data-testid="stAudioInput"] button:first-child { color: #f472b6 !important; }
+.st-key-voice_recorder label { display: none !important; }
+.st-key-voice_recorder:hover { background: rgba(244,114,182,.12) !important; border-radius: 50% !important; }
+
 /* Tabs */
 .stTabs [data-baseweb="tab-list"] {
     background: transparent !important;
@@ -1216,6 +1252,21 @@ section[data-testid="stMain"] .stButton button:hover {
     border-color: rgba(244,114,182,.35) !important;
     color: #fff !important;
 }
+/* Quick-action chips — dark pink pill, clearly readable (override white default) */
+.st-key-qa_chips .stButton button {
+    background: rgba(244,114,182,.07) !important;
+    border: 1px solid rgba(244,114,182,.22) !important;
+    color: #f9a8d4 !important;
+    border-radius: 20px !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+}
+.st-key-qa_chips .stButton button:hover {
+    background: rgba(244,114,182,.18) !important;
+    border-color: rgba(244,114,182,.45) !important;
+    color: #fff !important;
+}
 
 
 /* Plotly chart background */
@@ -1239,14 +1290,20 @@ def get_llm():
 
 @st.cache_data(ttl=60, show_spinner=False)
 def read_query(query: str, params: dict | None = None) -> pd.DataFrame:
-    """Cached read. Repeated identical reads within the TTL are served from
-    memory instead of round-tripping to Neon. Caches are cleared after any
-    write (execute_query) so data stays fresh."""
-    try:
-        with get_engine().connect() as conn:
-            return pd.read_sql(text(query), conn, params=params)
-    except Exception:
-        return pd.DataFrame()
+    """Read helper. Retries once so a cold Neon connection (auto-suspend wakeup)
+    doesn't surface as empty data — which the agent would otherwise fill with
+    invented numbers."""
+    import time as _t
+    for attempt in range(2):
+        try:
+            with get_engine().connect() as conn:
+                return pd.read_sql(text(query), conn, params=params)
+        except Exception:
+            if attempt == 0:
+                _t.sleep(1.0)   # give Neon a moment to wake, then retry
+                continue
+            return pd.DataFrame()
+    return pd.DataFrame()
 
 def execute_query(query: str, params: dict | None = None) -> None:
     with get_engine().begin() as conn:
@@ -1273,6 +1330,9 @@ def get_metrics() -> dict:
         FROM deals
     """)
     if df.empty:
+        # Don't cache a failed cold-start result — clear so the next rerun retries
+        # instead of showing zeros (which makes the agent invent numbers) for 60s.
+        get_metrics.clear()
         return {"leads": 0, "deals": 0, "won_value": 0.0, "won_count": 0, "open_value": 0.0}
     r = df.iloc[0]
     return {
@@ -1434,21 +1494,28 @@ def extract_sources(rag_result: str) -> list[str]:
                 sources.append(src)
     return sources
 
+@st.cache_data(ttl=60)
 def get_crm_context() -> str:
-    low_df = read_query("""
-        SELECT deals.id, deals.value, deals.stage, companies.name AS co
-        FROM deals JOIN leads ON deals.lead_id = leads.id
-        JOIN companies ON leads.company_id = companies.id
-        ORDER BY deals.value ASC LIMIT 1
+    # Lowest + highest deal in a single round-trip, cached so it doesn't re-run
+    # the ORDER BY over ~100k deals on every chat message.
+    df = read_query("""
+        (SELECT 'low' AS kind, deals.id, deals.value, companies.name AS co
+         FROM deals JOIN leads ON deals.lead_id = leads.id
+         JOIN companies ON leads.company_id = companies.id
+         ORDER BY deals.value ASC LIMIT 1)
+        UNION ALL
+        (SELECT 'high' AS kind, deals.id, deals.value, companies.name AS co
+         FROM deals JOIN leads ON deals.lead_id = leads.id
+         JOIN companies ON leads.company_id = companies.id
+         ORDER BY deals.value DESC LIMIT 1)
     """)
-    high_df = read_query("""
-        SELECT deals.id, deals.value, deals.stage, companies.name AS co
-        FROM deals JOIN leads ON deals.lead_id = leads.id
-        JOIN companies ON leads.company_id = companies.id
-        ORDER BY deals.value DESC LIMIT 1
-    """)
-    lowest  = f"ID:{low_df.iloc[0]['id']} {low_df.iloc[0]['co']} ${low_df.iloc[0]['value']:,.0f}" if not low_df.empty else "N/A"
-    highest = f"ID:{high_df.iloc[0]['id']} {high_df.iloc[0]['co']} ${high_df.iloc[0]['value']:,.0f}" if not high_df.empty else "N/A"
+    lowest = highest = "N/A"
+    for _, r in df.iterrows():
+        label = f"ID:{r['id']} {r['co']} ${r['value']:,.0f}"
+        if r["kind"] == "low":
+            lowest = label
+        else:
+            highest = label
     return f"CRM: Leads={total_leads:,}, Deals={total_deals:,}, Pipeline=${pipeline_val:,.0f}, Lowest={lowest}, Highest={highest}"
 
 def get_memory_context() -> str:
@@ -1480,8 +1547,9 @@ WRITE_KEYWORDS = [
     "update", "update lead", "update deal",
     "move", "move deal", "change stage", "change deal",
     "log a call", "log call", "log activity", "log meeting",
-    "call with lead", "email lead",
+    "call with lead", "email lead", "send email", "email to lead", "send a follow", "send follow",
     "add note", "note for lead", "create task", "add task",
+    "send manager report", "email manager report", "send report to manager", "manager briefing",
 ]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead", "approve", "commit"]
@@ -1514,6 +1582,15 @@ def classify_message(user_message: str) -> str:
         return "confirm"
     if any(k in msg for k in DELETE_KEYWORDS):
         return "delete"
+    # Pasted email thread → email parsing (create lead from email)
+    if "parse email" in msg or "import email" in msg:
+        return "write"
+    from app.tools.email_parser import looks_like_email
+    if looks_like_email(user_message):
+        return "write"
+    # Manager report — flexible: any order of "manager" + "report"/"briefing"
+    if "manager" in msg and ("report" in msg or "brief" in msg):
+        return "write"
     if any(k in msg for k in WRITE_KEYWORDS):
         return "write"
     if any(t in msg for t in DIRECT_DB_TRIGGERS):
@@ -1527,12 +1604,94 @@ def classify_message(user_message: str) -> str:
 def needs_rag(agent_name: str, user_message: str) -> bool:
     return agent_name in {"CRM Agent", "Lead Qualification Agent", "Follow-up Agent", "Deal Management Agent"}
 
+def draft_email(contact_name: str, company_name: str, topic: str = "") -> dict:
+    """Draft a short professional follow-up email using the RAG templates as reference."""
+    import re
+    try:
+        template_context = search_followup_knowledge.invoke({"query": topic or "follow-up email"})
+    except Exception:
+        template_context = ""
+    prompt = (
+        "Draft a short, professional sales follow-up email.\n"
+        f"Recipient name: {contact_name}\n"
+        f"Company: {company_name}\n"
+        f"Topic/context: {topic or 'general follow-up'}\n"
+        f"Reference templates (adapt tone/structure, do not copy verbatim):\n{template_context}\n\n"
+        "Return EXACTLY in this format:\n"
+        "SUBJECT: <one short subject line>\n"
+        "BODY:\n<2-3 short paragraphs, signed as 'SalesNova Team'>"
+    )
+    raw = get_llm().invoke(prompt).content.strip()
+    subject, body = "Following up", raw
+    m = re.search(r"SUBJECT:\s*(.+)", raw)
+    if m:
+        subject = m.group(1).strip()
+    b = re.search(r"BODY:\s*(.+)", raw, re.DOTALL)
+    if b:
+        body = b.group(1).strip()
+    return {"subject": subject, "body": body}
+
+
 # ── Write preview → confirm → execute ─────────────────────────────────────────
 def handle_write_preview(user_message: str) -> str:
     """Parse write intent, build preview, store pending operation, ask for confirmation."""
     import re
     from datetime import date, timedelta
     msg = user_message.lower().strip()
+
+    # ── PARSE EMAIL → create lead from a pasted email thread ────────────────────
+    from app.tools.email_parser import looks_like_email, parse_email
+    cleaned = re.sub(r'^\s*(parse|import)\s+email\s*:?\s*', '', user_message, flags=re.IGNORECASE)
+    if "parse email" in msg or "import email" in msg or looks_like_email(cleaned):
+        parsed = parse_email(cleaned)
+        if not parsed.get("contact") and not parsed.get("company"):
+            return "I couldn't find a contact or company in that email. Please paste the full email or add the details manually."
+        st.session_state["pending_write"] = {
+            "type": "create_lead_from_email",
+            "contact_name": parsed.get("contact") or "Unknown",
+            "company_name": parsed.get("company") or "Unknown",
+            "email":        parsed.get("email"),
+            "budget":       parsed.get("budget"),
+            "next_action":  parsed.get("next_action"),
+            "note":         parsed.get("note"),
+        }
+        budget_line = f"\n- **Budget:** ${parsed['budget']:,}" if parsed.get("budget") else ""
+        action_line = f"\n- **Next action:** {parsed['next_action']}" if parsed.get("next_action") else ""
+        interest_line = f"\n- **Interest:** {parsed['interest']}" if parsed.get("interest") else ""
+        return (
+            f"📩 **Review — Lead from Email**\n\n"
+            f"- **Contact:** {parsed.get('contact') or '—'}\n"
+            f"- **Company:** {parsed.get('company') or '—'}\n"
+            f"- **Email:** {parsed.get('email') or '—'}"
+            f"{interest_line}{budget_line}{action_line}\n"
+            f"- **Status:** New\n\n"
+            f"_On confirm: a lead is created and the email is logged as an activity._\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── SEND MANAGER REPORT (checked first; it also contains "report"/"email") ──
+    if "manager" in msg and ("report" in msg or "brief" in msg):
+        from app.tools.manager_report import build_manager_report
+        recipient = os.getenv("DEMO_RECIPIENT") or os.getenv("SMTP_USER") or "the manager"
+        # Allow an explicit address: "send manager report to someone@x.com"
+        m = re.search(r'to\s+([\w.+-]+@[\w.-]+)', msg)
+        if m:
+            recipient = m.group(1)
+        report = build_manager_report()
+        st.session_state["pending_write"] = {
+            "type": "send_manager_report",
+            "recipient": recipient,
+            "subject": report["subject"],
+            "body": report["body"],
+        }
+        return (
+            f"📊 **Review — Manager Briefing**\n\n"
+            f"- **To:** {recipient}\n"
+            f"- **Subject:** {report['subject']}\n\n"
+            f"```\n{report['body']}\n```\n\n"
+            f"_On confirm: this report is emailed (to the demo inbox for safety) and the action is logged._\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
 
     # ── UPDATE LEAD STATUS ─────────────────────────────────────────────────────
     upd_lead = re.search(r'update\s+lead\s+(\d+)\s+(?:to|status|as)\s+(\w+)', msg)
@@ -1638,6 +1797,41 @@ def handle_write_preview(user_message: str) -> str:
             f"Type **yes** to confirm or **cancel** to abort."
         )
 
+    # ── SEND EMAIL (drafts + logs as an email activity; no real send) ───────────
+    email_match = re.search(r'(?:send\s+)?(?:a\s+)?(?:follow[\s-]?up\s+)?email\s+(?:to\s+)?lead\s+(\d+)(.*)', msg)
+    if email_match:
+        lead_id = int(email_match.group(1))
+        topic   = re.sub(r'^\s*(about|re|regarding)\s+', '', email_match.group(2).strip())
+        df = read_query("""
+            SELECT leads.id, contacts.name AS contact_name, contacts.email AS email,
+                   companies.name AS company_name
+            FROM leads JOIN contacts ON leads.contact_id=contacts.id
+            JOIN companies ON leads.company_id=companies.id
+            WHERE leads.id=:id
+        """, {"id": lead_id})
+        if df.empty:
+            return f"❌ Lead ID {lead_id} not found."
+        r = df.iloc[0]
+        recipient = r["email"] or "—  (no email on file)"
+        draft = draft_email(r["contact_name"], r["company_name"], topic)
+        st.session_state["pending_write"] = {
+            "type": "send_email",
+            "lead_id": lead_id,
+            "recipient": recipient,
+            "subject": draft["subject"],
+            "body": draft["body"],
+        }
+        return (
+            f"📧 **Review — Send Email**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **To:** {r['contact_name']} <{recipient}>\n"
+            f"- **Company:** {r['company_name']}\n\n"
+            f"**Subject:** {draft['subject']}\n\n"
+            f"{draft['body']}\n\n"
+            f"_On confirm: the email is sent (to the demo inbox for safety) and logged as an activity on the lead._\n\n"
+            f"Type **yes** to confirm or **cancel** to abort."
+        )
+
     # ── LOG ACTIVITY ───────────────────────────────────────────────────────────
     act_match = re.search(r'log\s+(?:a\s+)?(\w+)\s+(?:with\s+lead\s+|for\s+lead\s+)(\d+)(.*)', msg)
     if act_match:
@@ -1668,6 +1862,18 @@ def handle_write_preview(user_message: str) -> str:
             f"- **Activity Type:** {act_type}\n"
             f"- **Note:** {note}\n\n"
             f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── CREATE LEAD — clarification: contact given but company missing ──────────
+    incomplete_lead = re.match(
+        r'(?:add|create\s+lead|new\s+lead)\s+([A-Za-z_\-]+)\s*$', msg
+    )
+    if incomplete_lead:
+        contact_name = incomplete_lead.group(1).replace("_", " ").title()
+        st.session_state["pending_clarification"] = {"field": "company", "contact": contact_name}
+        return (
+            f"📝 I can create a lead for **{contact_name}**, but I need one more detail:\n\n"
+            f"**Which company is {contact_name} from?** (just reply with the company name)"
         )
 
     # ── CREATE LEAD ────────────────────────────────────────────────────────────
@@ -1786,6 +1992,62 @@ def execute_pending_write() -> str:
             f"*Next action:* Type `activities` to view the full activity history."
         )
 
+    if op == "send_email":
+        from datetime import datetime
+        from app.tools.email_tool import send_real_email, email_enabled
+        lead_id   = pending["lead_id"]
+        recipient = pending["recipient"]
+        subject   = pending["subject"]
+        body      = pending["body"]
+
+        # Try a real send (always redirected to DEMO_RECIPIENT for safety).
+        send_line = "_Logged only — real sending is disabled._"
+        if email_enabled():
+            res = send_real_email(recipient, subject, body)
+            if res.get("sent"):
+                send_line = f"📨 **Sent** (delivered to demo inbox: {res['delivered_to']})."
+            else:
+                send_line = f"⚠️ Logged, but real send failed: {res.get('reason')}"
+
+        note = f"Email to {recipient} | Subject: {subject}\n\n{body}"
+        execute_query(
+            "INSERT INTO activities (lead_id, activity_type, note, created_at) VALUES (:lid, 'email', :note, :ts)",
+            {"lid": lead_id, "note": note, "ts": datetime.now().isoformat()}
+        )
+        df = read_query("SELECT id FROM activities WHERE lead_id=:id ORDER BY id DESC LIMIT 1", {"id": lead_id})
+        act_id = int(df.iloc[0]["id"]) if not df.empty else "—"
+        return (
+            f"✅ **Email logged.**\n\n"
+            f"- **Activity ID:** {act_id}\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **To:** {recipient}\n"
+            f"- **Subject:** {subject}\n\n"
+            f"{send_line}\n\n"
+            f"💡 *Next action:* Type `activities` to view the lead's full history."
+        )
+
+    if op == "send_manager_report":
+        from app.tools.email_tool import send_real_email, email_enabled
+        recipient = pending["recipient"]
+        subject   = pending["subject"]
+        body      = pending["body"]
+        if email_enabled():
+            res = send_real_email(recipient, subject, body)
+            if res.get("sent"):
+                return (
+                    f"✅ **Manager briefing sent.**\n\n"
+                    f"- **To:** {recipient}\n"
+                    f"- **Delivered to demo inbox:** {res['delivered_to']}\n"
+                    f"- **Subject:** {subject}\n\n"
+                    f"💡 Check the inbox to view the full report."
+                )
+            return f"⚠️ Report generated, but the email failed to send: {res.get('reason')}"
+        return (
+            f"✅ **Manager briefing ready** (real sending is disabled).\n\n"
+            f"- **Intended for:** {recipient}\n"
+            f"- **Subject:** {subject}"
+        )
+
     if op == "create_lead":
         contact_name = pending["contact_name"]
         company_name = pending["company_name"]
@@ -1824,6 +2086,52 @@ def execute_pending_write() -> str:
             f"- **Company:** {company_name}\n"
             f"- **Status:** New\n\n"
             f"*Next action:* Type `create task for lead {lead_id} due tomorrow` to schedule a follow-up."
+        )
+
+    if op == "create_lead_from_email":
+        from datetime import datetime
+        contact_name = pending["contact_name"]
+        company_name = pending["company_name"]
+        email_addr   = pending.get("email")
+        note         = pending.get("note")
+        # Upsert company
+        df_co = read_query("SELECT id FROM companies WHERE LOWER(name)=LOWER(:n)", {"n": company_name})
+        if df_co.empty:
+            execute_query("INSERT INTO companies (name) VALUES (:n)", {"n": company_name})
+            df_co = read_query("SELECT id FROM companies WHERE LOWER(name)=LOWER(:n)", {"n": company_name})
+        company_id = int(df_co.iloc[0]["id"])
+        # Upsert contact (store the sender email)
+        df_ct = read_query("SELECT id FROM contacts WHERE LOWER(name)=LOWER(:n)", {"n": contact_name})
+        if df_ct.empty:
+            execute_query(
+                "INSERT INTO contacts (name, company_id, email) VALUES (:n, :cid, :em)",
+                {"n": contact_name, "cid": company_id, "em": email_addr},
+            )
+            df_ct = read_query("SELECT id FROM contacts WHERE LOWER(name)=LOWER(:n)", {"n": contact_name})
+        contact_id = int(df_ct.iloc[0]["id"])
+        # Create (or reuse) lead
+        df_ex = read_query("SELECT id FROM leads WHERE contact_id=:cid", {"cid": contact_id})
+        if not df_ex.empty:
+            lead_id = int(df_ex.iloc[0]["id"])
+        else:
+            execute_query(
+                "INSERT INTO leads (contact_id, company_id, status, source, owner) VALUES (:cid, :coid, 'new', 'email', 'system')",
+                {"cid": contact_id, "coid": company_id},
+            )
+            lead_id = int(read_query("SELECT id FROM leads WHERE contact_id=:cid ORDER BY id DESC LIMIT 1", {"cid": contact_id}).iloc[0]["id"])
+        # Log the email as an activity
+        if note:
+            execute_query(
+                "INSERT INTO activities (lead_id, activity_type, note, created_at) VALUES (:lid, 'email', :note, :ts)",
+                {"lid": lead_id, "note": note, "ts": datetime.now().isoformat()},
+            )
+        return (
+            f"✅ **Lead created from email.**\n\n"
+            f"- **Lead ID:** {lead_id}\n"
+            f"- **Contact:** {contact_name} ({email_addr or 'no email'})\n"
+            f"- **Company:** {company_name}\n"
+            f"- **Email logged as activity:** {'yes' if note else 'no'}\n\n"
+            f"💡 *Next action:* `create task for lead {lead_id} due tomorrow` to schedule a follow-up."
         )
 
     if op == "llm_write":
@@ -2456,7 +2764,7 @@ _TYPING_HTML = (
 )
 
 def page_ai():
-    page_header("AI Assistant", "GPT-4o-mini · Agentic RAG · Vector Knowledge Base",
+    page_header("AI Assistant", "GPT-4o-mini · Agentic RAG · Neon pgvector Knowledge Base",
                 show_badge=False, lead_icon="bot")
 
     quick_actions = [
@@ -2467,22 +2775,37 @@ def page_ai():
         ("list-checks", "Qualification tips"),
         ("lightbulb",   "Coaching advice"),
     ]
-    # HTML anchor chips so Lucide icons render (st.button labels are plain text).
-    # Each chip carries ?ask=<prompt>; the handler at the top of SESSION STATE
-    # routes it into the same chat pipeline as a typed message.
-    chips = '<div class="qa-row">'
-    for ic, label in quick_actions:
-        href = "?ask=" + urllib.parse.quote(label)
-        chips += (
-            f'<a class="qa-chip" href="{href}" target="_self">'
-            f'{icon(ic, 15)}<span>{label}</span></a>'
-        )
-    chips += '</div>'
-    st.markdown(chips, unsafe_allow_html=True)
+    # Real st.button chips → fast in-place rerun (websocket), NOT a full page reload.
+    # Wrapped in a keyed container so the chip styling targets only these buttons.
+    with st.container(key="qa_chips"):
+        qa_cols = st.columns(len(quick_actions))
+        for i, (col, (ic, label)) in enumerate(zip(qa_cols, quick_actions)):
+            with col:
+                if st.button(label, key=f"qa_{i}", use_container_width=True):
+                    st.session_state["_chip_prompt"] = label
+                    st.rerun()
 
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"], avatar=_chat_avatar(msg["role"])):
             st.markdown(msg["content"])
+
+    # ── Voice note: record → Whisper transcription → feed into the chat pipeline ──
+    if _VOICE_AVAILABLE:
+        # Native widget — styled via CSS (.st-key-voice_recorder) to sit inside the bar.
+        with st.container(key="voice_recorder"):
+            audio_val = st.audio_input("Voice note", label_visibility="collapsed", key="voice_audio")
+        if audio_val is not None:
+            audio_bytes = audio_val.getvalue()
+            if audio_bytes and st.session_state.get("_last_audio_len") != len(audio_bytes):
+                st.session_state["_last_audio_len"] = len(audio_bytes)
+                with st.spinner("Transcribing voice note…"):
+                    from app.tools.voice_tool import transcribe_audio
+                    tr = transcribe_audio(audio_bytes, filename="voice.wav")
+                if tr.get("ok"):
+                    st.session_state["_chip_prompt"] = tr["text"]
+                    st.rerun()
+                else:
+                    st.warning(f"Could not transcribe: {tr.get('reason')}")
 
     # Drain a pending chip prompt (set by the ?ask= handler on the previous run)
     chip_prompt = st.session_state.pop("_chip_prompt", None)
@@ -2491,6 +2814,17 @@ def page_ai():
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user", avatar=_chat_avatar("user")):
             st.markdown(prompt)
+
+        # Answering a pending clarification (e.g. the missing company for a new lead)
+        _clar = st.session_state.get("pending_clarification")
+        if _clar and not any(prompt.lower().strip().startswith(c) for c in CANCEL_KEYWORDS):
+            if _clar.get("field") == "company":
+                st.session_state.pop("pending_clarification", None)
+                company = prompt.strip().replace(" ", "_")
+                contact = _clar["contact"].replace(" ", "_")
+                prompt = f"add {contact} from {company}"  # rewrite into a complete create-lead command
+        elif _clar:
+            st.session_state.pop("pending_clarification", None)
 
         msg_type = classify_message(prompt)
         streamed = msg_type not in ("cancel", "confirm", "delete", "direct_db", "write")
@@ -3355,7 +3689,10 @@ elif page == "Settings":         page_settings()
 # param. Streamlit detects the URL change, reruns, and the block at the top of
 # SESSION STATE catches fab_nav=ai → sets page="AI Assistant" → st.rerun().
 # This is identical to how sidebar navigation works and requires zero JS.
-st.markdown("""
+# Hidden on the AI Assistant page itself: there it's redundant and would overlap
+# the chat input bar.
+if page != "AI Assistant":
+    st.markdown("""
 <a id="sn-fab" href="?fab_nav=ai" title="Open AI Assistant" aria-label="Open AI Assistant">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
        stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
