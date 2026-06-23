@@ -1,0 +1,257 @@
+Lead: GulfTech
+Contact: Ahmed Alharbi
+Industry: Technology
+Discussion:
+Interested in AI Bootcamp for 25 employees.
+Budget: 80,000 SAR
+Timeline: Next month
+Stage: Qualified
+Next Action: Send proposal Monday
+Outcome: Qualified Lead
+
+⸻
+
+Lead: FutureTech
+Contact: Sara Mohammed
+Industry: Technology
+Discussion:
+Requested pricing information.
+Budget: Unknown
+Timeline: Not confirmed
+Stage: Warm
+Next Action: Schedule discovery call
+Outcome: Additional qualification required
+
+⸻
+
+Lead: Vision Consulting
+Contact: Khalid Hassan
+Industry: Consulting
+Discussion:
+Requested proposal and scope clarification.
+Budget: 120,000 SAR
+Timeline: Current quarter
+Stage: Negotiation
+Next Action: Review discount request
+Outcome: Negotiation active
+
+⸻
+
+Lead: Smart Solutions
+Contact: Faisal Ahmed
+Industry: Services
+Discussion:
+Proposal approved.
+Budget: 95,000 SAR
+Timeline: Immediate
+Stage: Closed Won
+Next Action: Begin onboarding
+Outcome: Customer acquired
+
+⸻
+
+Lead: Horizon Group
+Contact: Mona Saleh
+Industry: Education
+Discussion:
+No response after three follow-ups.
+Budget: Unknown
+Timeline: Unknown
+Stage: Closed Lost
+Next Action: Archive opportunity
+Outcome: Opportunity inactive
+
+⸻
+
+Lead: Nova Systems
+Contact: Abdullah Alqahtani
+Industry: Technology
+Discussion:
+Interested in Agentic AI Program.
+Budget: 150,000 SAR
+Timeline: Two months
+Stage: Qualified
+Next Action: Schedule discovery workshop
+Outcome: Qualified Lead
+
+⸻
+
+Lead: Alpha Training
+Contact: Reem Alharbi
+Industry: Training
+Discussion:
+Requested AI Awareness Training.
+Budget: 25,000 SAR
+Timeline: Next month
+Stage: Proposal Sent
+Next Action: Confirm proposal receipt
+Outcome: Awaiting response
+
+⸻
+
+Lead: Bright Future
+Contact: Nasser Ali
+Industry: Education
+Discussion:
+Exploring AI options.
+Budget: Unknown
+Timeline: Six months
+Stage: Warm
+Next Action: Follow up next quarter
+Outcome: Nurture Lead
+
+⸻
+
+Lead: DataCore
+Contact: Ibrahim Saeed
+Industry: Analytics
+Discussion:
+Requested executive AI workshop.
+Budget: 40,000 SAR
+Timeline: Current month
+Stage: Qualified
+Next Action: Send workshop outline
+Outcome: Qualified Lead
+
+⸻
+
+Lead: TechWave
+Contact: Huda Alzahrani
+Industry: Technology
+Discussion:
+Requested custom AI solution.
+Budget: 180,000 SAR
+Timeline: Urgent
+Stage: Negotiation
+Next Action: Finalize scope
+Outcome: Commercial review
+
+⸻
+
+Lead: Elite Group
+Contact: Abdulrahman Fahad
+Industry: Consulting
+Discussion:
+Proposal delivered.
+Budget: 70,000 SAR
+Timeline: Next quarter
+Stage: Proposal Sent
+Next Action: Schedule review meeting
+Outcome: Waiting for feedback
+
+⸻
+
+Lead: SkyBridge
+Contact: Rakan Almutairi
+Industry: Construction
+Discussion:
+Interested in employee AI training.
+Budget: 55,000 SAR
+Timeline: Two months
+Stage: Qualified
+Next Action: Discovery session
+Outcome: Qualified Lead
+
+⸻
+
+Lead: Future Vision
+Contact: Abeer Khaled
+Industry: Healthcare
+Discussion:
+Requested pricing comparison.
+Budget: Under review
+Timeline: Not confirmed
+Stage: Warm
+Next Action: Send comparison sheet
+Outcome: Qualification in progress
+
+⸻
+
+Lead: NextGen
+Contact: Majed Alharbi
+Industry: Technology
+Discussion:
+Contract signed.
+Budget: 135,000 SAR
+Timeline: Immediate
+Stage: Closed Won
+Next Action: Kickoff meeting
+Outcome: Project initiated
+
+⸻
+
+Lead: Growth Partners
+Contact: Saleh Nasser
+Industry: Consulting
+Discussion:
+Requested proposal revision.
+Budget: 90,000 SAR
+Timeline: Current quarter
+Stage: Negotiation
+Next Action: Submit revised proposal
+Outcome: Active negotiation
+
+⸻
+
+Lead: Pioneer Academy
+Contact: Laila Hassan
+Industry: Education
+Discussion:
+Interested in AI Bootcamp.
+Budget: 60,000 SAR
+Timeline: Next semester
+Stage: Qualified
+Next Action: Proposal preparation
+Outcome: Qualified Lead
+
+⸻
+
+Lead: InspireTech
+Contact: Mohammed Omar
+Industry: Technology
+Discussion:
+Customer selected competitor.
+Budget: 100,000 SAR
+Timeline: Current quarter
+Stage: Closed Lost
+Next Action: Record loss reason
+Outcome: Competitor chosen
+
+⸻
+
+Lead: Green Energy
+Contact: Fahad Alotaibi
+Industry: Energy
+Discussion:
+Requested executive briefing.
+Budget: 50,000 SAR
+Timeline: Next month
+Stage: Proposal Sent
+Next Action: Follow up after review
+Outcome: Awaiting decision
+
+⸻
+
+Lead: Digital Path
+Contact: Nouf Abdullah
+Industry: Digital Services
+Discussion:
+Interested in custom corporate training.
+Budget: 85,000 SAR
+Timeline: Two months
+Stage: Qualified
+Next Action: Requirements workshop
+Outcome: Qualified Lead
+
+⸻
+
+Lead: Smart Education
+Contact: Bandar Saeed
+Industry: Education
+Discussion:
+No budget approval received.
+Budget: Pending
+Timeline: Unknown
+Stage: Closed Lost
+Next Action: Close opportunity
+Outcome: Budget unavailable

@@ -1,5 +1,19 @@
 .env
+.envrc
+.venv
+.venv/
 __pycache__/
+*.py[cod]
 *.pyc
 *.db
-.venv/
+*.so
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+db.sqlite3
+
+# Runtime access-control audit log
+access_audit.log

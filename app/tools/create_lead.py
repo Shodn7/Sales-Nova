@@ -93,6 +93,8 @@ def create_lead(data: dict, db: Session):
         "lead_id": lead.id,
         "status":  lead.status,
     }
+
+
 def update_lead_status(lead_id: int, status: str, db: Session):
     lead = db.query(Lead).filter(Lead.id == lead_id).first()
 

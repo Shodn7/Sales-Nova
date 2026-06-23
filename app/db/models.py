@@ -66,7 +66,8 @@ class Deal(Base):
     expected_close_date = Column(Date)
 
     # Relationships
-    lead = relationship("Lead", back_populates="deals")
+    lead       = relationship("Lead", back_populates="deals")
+    activities = relationship("Activity", back_populates="deal")
 
 
 # --- Activities ---
@@ -75,12 +76,14 @@ class Activity(Base):
 
     id            = Column(Integer, primary_key=True, index=True)
     lead_id       = Column(Integer, ForeignKey("leads.id"))
+    deal_id       = Column(Integer, ForeignKey("deals.id"), nullable=True)
     activity_type = Column(String)   # call, email, meeting, note
     note          = Column(Text)
     created_at    = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
     lead = relationship("Lead", back_populates="activities")
+    deal = relationship("Deal", back_populates="activities")
 
 
 # --- Tasks ---
