@@ -1973,9 +1973,11 @@ def handle_write_preview(user_message: str) -> str:
         )
 
     # ── CREATE LEAD ────────────────────────────────────────────────────────────
-    # Patterns: "add Shahad from FutureTech", "create lead John at Acme budget 50000"
+    # Patterns: "add Shahad from FutureTech", "add lead John from Acme",
+    #           "create lead John at Acme budget 50000", "new lead Sara from X"
+    # The optional "lead" after add/create/new is consumed so it isn't mistaken for a name.
     lead_create = re.search(
-        r'(?:add|create\s+lead|new\s+lead)\s+([A-Za-z_\-]+)\s+(?:from|at|@)\s+([A-Za-z_\-]+(?:\s+\d+)?)(.*)',
+        r'(?:add|create|new)(?:\s+lead)?\s+([A-Za-z_\-]+)\s+(?:from|at|@)\s+([A-Za-z_\-]+(?:\s+\d+)?)(.*)',
         msg
     )
     if lead_create:
