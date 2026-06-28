@@ -1,0 +1,54 @@
+# Environment & secrets
+.env
+.env.*
+*.key
+*.pem
+*.cert
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# IDE & editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Tests (not needed at runtime)
+tests/
+coverage/
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Static analysis
+.mypy_cache/
+.ruff_cache/
+
+# Logs
+*.log
+
+# Documentation & misc
+README.md
+*.md
+
+# Archive
+archive/
