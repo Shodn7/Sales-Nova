@@ -7,6 +7,13 @@ An AI-powered CRM assistant built with FastAPI, LangGraph, RAG, PostgreSQL, and 
 ![SalesNova Dashboard](assets/dashboard.png)
 ---
 
+## 🎥 Project Demo & Presentation
+
+📊 View the complete SalesNova presentation, including system architecture, workflow, and live demo:
+
+👉 https://docs.google.com/presentation/d/1RRueNMP6x2xJ0TaR0zS6Q8kcv-_phGCB/edit?usp=sharing&ouid=107615661931618350269&rtpof=true&sd=true
+
+
 ## Project Structure
 
 ```
