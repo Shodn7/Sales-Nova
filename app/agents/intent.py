@@ -16,10 +16,11 @@ VALID_INTENTS = {
 def detect_intent(user_input: str) -> str:
     text = user_input.lower().strip()
 
-<<<<<<< Updated upstream
-    # Debug prints
-    print("INTENT INPUT:", user_input)
-=======
+    # ── Report/dashboard/pipeline check (must run before general read-only) ──
+    if "report" in text or "pipeline" in text or "dashboard" in text:
+        print("INTENT RESULT: report")
+        return "report"
+
     # ── Read-only patterns (MUST run before any write-detection rules) ──
     # Any query that reads/inspects/reviews data — never write
     if any(text.startswith(w) for w in [
@@ -40,7 +41,6 @@ def detect_intent(user_input: str) -> str:
         "look up", "lookup", "check on", "check the",
     ]):
         return "search"
->>>>>>> Stashed changes
 
     # Fast deterministic rules before LLM
     if text.startswith(("create task", "add task")):
