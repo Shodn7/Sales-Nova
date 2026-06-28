@@ -99,7 +99,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # 2. Install dependencies
-pip install openai python-dotenv sqlalchemy langgraph langchain langchain-community langchain-openai faiss-cpu
+pip install -r requirements.txt
 
 # 3. Create .env file
 echo "OPENAI_API_KEY=your_key_here" > .env
@@ -110,7 +110,11 @@ python -c "from app.db.database import init_db; init_db()"
 
 # 5. Seed database with sample data
 python generate_data.py
+
+## run:
+streamlit run streamlit_app.py
 ```
+
 
 ---
 
