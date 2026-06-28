@@ -16,8 +16,31 @@ VALID_INTENTS = {
 def detect_intent(user_input: str) -> str:
     text = user_input.lower().strip()
 
+<<<<<<< Updated upstream
     # Debug prints
     print("INTENT INPUT:", user_input)
+=======
+    # ── Read-only patterns (MUST run before any write-detection rules) ──
+    # Any query that reads/inspects/reviews data — never write
+    if any(text.startswith(w) for w in [
+        "review", "show", "list", "tell", "what", "who", "how",
+        "which", "describe", "summarize", "summarise", "display",
+        "fetch", "get", "retrieve", "look", "check", "inspect",
+        "view", "pull", "read", "give me", "can you",
+    ]):
+        return "search"
+
+    # Review/show combined with nouns → search
+    if any(phrase in text for phrase in [
+        "review lead", "review deal", "review the", "review my", "review our",
+        "show lead", "show deal", "show me", "show the",
+        "list lead", "list deal", "list all", "list the",
+        "what is", "what are", "what's", "who is",
+        "how many", "how much", "how do",
+        "look up", "lookup", "check on", "check the",
+    ]):
+        return "search"
+>>>>>>> Stashed changes
 
     # Fast deterministic rules before LLM
     if text.startswith(("create task", "add task")):

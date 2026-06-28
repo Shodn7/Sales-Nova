@@ -116,7 +116,7 @@ def route_after_validation(state: AgentState) -> str:
 def route_after_search(state: AgentState) -> str:
     intent = state.get("intent")
 
-    if intent in ("search", "report", "history", "activity", "email"):
+    if intent in ("search", "report", "history", "activity", "email", "unknown"):
         return "commit"
 
     return "validation"
@@ -171,7 +171,7 @@ def run_agent(user_input: str) -> dict:
 # --- Two-phase flow: prepare a structured preview, then commit on confirmation ---
 # Lets the UI show exactly what will be written *before* asking for approval,
 # and skips re-running intent/extraction on confirm (faster + deterministic).
-NO_CONFIRMATION_NEEDED = {"search", "report", "history", "activity", "email"}
+NO_CONFIRMATION_NEEDED = {"search", "report", "history", "activity", "email", "unknown"}
 
 
 def prepare_agent(user_input: str) -> AgentState:

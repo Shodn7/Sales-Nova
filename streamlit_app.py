@@ -118,7 +118,7 @@ st.markdown("""
   --pink-g:  linear-gradient(135deg,#f472b6,#be185d);
   --sky:     #38bdf8;
   --text:    #e2e8f0;
-  --muted:   #0xFF9E9E9E;
+  --muted:   #9e9e9e;
   --dim:     #64748b;
   --r:       12px;
   --r-sm:    8px;
@@ -259,7 +259,7 @@ section[data-testid="stSidebar"][aria-expanded="false"] {
 }
 .sb-tagline {
     font-size: 10.5px;
-    color: var(--muted);
+    color: #94a3b8;
     margin-top: 3px;
     letter-spacing: 0.04em;
     font-weight: 500;
@@ -275,7 +275,7 @@ section[data-testid="stSidebar"][aria-expanded="false"] {
     padding: 9px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    color: #9e9e9e;
+    color: #94a3b8;
     font-size: 12.5px;
     font-weight: 600;
     text-decoration: none;
@@ -291,7 +291,7 @@ section[data-testid="stSidebar"][aria-expanded="false"] {
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #9e9e9e !important;
+    color: #94a3b8 !important;
 }
 
 /* Nav radio → full-width nav list (Linear / HubSpot style) */
@@ -315,7 +315,7 @@ section[data-testid="stSidebar"] .stRadio > div > label {
     padding: 9px 14px !important;
     border-radius: 7px !important;
     cursor: pointer !important;
-    color: #9e9e9e !important;
+    color: #cbd5e1 !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
     transition: background .15s, color .15s !important;
@@ -371,7 +371,7 @@ section[data-testid="stSidebar"] .stRadio p {
     align-items: center;
     gap: 7px;
     font-size: 11.5px;
-    color: var(--muted);
+    color: #94a3b8;
     font-weight: 500;
 }
 .sb-online-dot {
@@ -1131,25 +1131,100 @@ section[data-testid="stSidebar"] .stButton button:hover {
 #sn-fab svg { width:24px; height:24px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
 /* ── Streamlit widget overrides ───────────────────────── */
-/* Chat input — dark background, pink border */
+/* ── Kill white background on ALL intermediate containers ──
+   Streamlit injects wrapper divs (stChatInputContainer,
+   stBottomBlockContainer, stBottomBlockInner, element-container,
+   row-widget, stBlockContainer, etc.) that default to white/transparent
+   and show through at border-radius corners on dark-themed elements.
+   Force them all to inherit the dark background. */
+/* Root viewport + all wrappers from app level down */
+section[data-testid="stMain"] { background: var(--bg) !important; }
+section[data-testid="stMain"] > div { background: var(--bg) !important; }
+section[data-testid="stMainBlockContainer"] { background: transparent !important; }
+/* The main block inside */
+.main .block-container { background: var(--bg) !important; }
+/* Catch-all for any Streamlit-generated container wrappers */
+div[data-testid="stAppViewContainer"],
+div[data-testid="stAppViewContainer"] > div,
+div[data-testid="stAppViewContainer"] > div > div,
+div[data-testid="stAppViewContainer"] > div > div > div {
+    background: var(--bg) !important;
+    background-color: var(--bg) !important;
+}
+/* Generic element containers (Streamlit puts these around widgets) */
+.element-container,
+[data-testid="stVerticalBlock"],
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="column"],
+.stRow,
+.row-widget {
+    background: transparent !important;
+    background-color: transparent !important;
+}
+/* ── Chat input — dark surf background, pink border ──
+   Target ALL nesting levels (Streamlit adds more over time) */
 div[data-testid="stChatInput"],
 div[data-testid="stChatInput"] > div,
+div[data-testid="stChatInput"] > div > div,
+div[data-testid="stChatInput"] > div > div > div,
+div[data-testid="stChatInput"] > div > div > div > div,
 div[data-testid="stChatInput"] textarea,
 div[data-testid="stChatInput"] input,
 .stChatInput,
 .stChatInput > div,
-.stChatInput textarea {
+.stChatInput > div > div,
+.stChatInput > div > div > div,
+.stChatInput textarea,
+/* Additional wrapper containers Streamlit places around the input */
+div[data-testid="stChatInputContainer"],
+div[data-testid="stChatInputContainer"] > div,
+div[data-testid="stChatInputContainer"] > div > div {
     background: var(--surf) !important;
     background-color: var(--surf) !important;
-    border: 1px solid rgba(244,114,182,.2) !important;
+    border: none !important;
+    border-color: rgba(244,114,182,.2) !important;
+    border-style: solid !important;
+    border-width: 1px !important;
     border-radius: var(--r) !important;
     color: var(--text) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+/* Kill any stray white glow / outline on the textarea itself */
+div[data-testid="stChatInput"] textarea {
+    outline: none !important;
+    box-shadow: none !important;
+    -webkit-box-shadow: none !important;
+}
+div[data-testid="stChatInput"]:focus-within,
+div[data-testid="stChatInput"]:focus-within textarea {
+    border-color: rgba(244,114,182,.5) !important;
+}
+/* Send button icon — pink arrow, clearly visible */
+div[data-testid="stChatInput"] button svg,
+div[data-testid="stChatInput"] button path {
+    stroke: #f472b6 !important;
+    fill: #f472b6 !important;
+    color: #f472b6 !important;
+}
+div[data-testid="stChatInput"] button:hover svg,
+div[data-testid="stChatInput"] button:hover path {
+    stroke: #f9a8d4 !important;
+    fill: #f9a8d4 !important;
 }
 /* The bottom floating bar Streamlit wraps the chat input in */
 div[data-testid="stBottom"],
-div[data-testid="stBottom"] > div {
+div[data-testid="stBottom"] > div,
+div[data-testid="stBottom"] > div > div,
+div[data-testid="stBottom"] > div > div > div,
+div[data-testid="stBottomBlockContainer"],
+div[data-testid="stBottomBlockContainer"] > div,
+div[data-testid="stBottomBlockContainer"] > div > div,
+div[data-testid="stBottomBlockContainer"] > div > div > div {
     background: var(--bg) !important;
     background-color: var(--bg) !important;
+    border: none !important;
+    border-top: 1px solid rgba(255,255,255,.05) !important;
 }
 div[data-testid="stChatMessage"] { background: transparent !important; }
 div[data-testid="stChatMessage"] p,
@@ -1161,16 +1236,19 @@ div[data-testid="stChatInput"] textarea::placeholder { color: #9e9e9e !important
 div[data-testid="stChatInput"] textarea { color: #e2e8f0 !important; }
 
 /* Voice recorder (native st.audio_input) — collapsed to a bare pink mic icon,
-   sitting just left of the chat send arrow with no background box. */
+   overlaying the chat input bar, just left of the send arrow. */
 .st-key-voice_recorder {
     position: fixed !important;
-    bottom: 20px !important;       /* same row as the send button */
-    right: 70px !important;        /* just left of the native send arrow */
+    bottom: 20px !important;       /* align with the chat input row */
+    right: 56px !important;        /* stBottom 1rem padding + send-button area */
     width: 40px !important;
     height: 40px !important;
     overflow: hidden !important;   /* clip the timer / waveform / player */
     z-index: 1000 !important;
     margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
 }
 /* Strip ALL backgrounds, borders and boxes from every layer */
 .st-key-voice_recorder,
