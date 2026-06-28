@@ -2,6 +2,9 @@
 
 An AI-powered CRM assistant built with FastAPI, LangGraph, RAG, PostgreSQL, and Docker that transforms natural language sales conversations into structured CRM updates, automated follow-ups, and actionable sales insights.
 
+## Dashboard Preview
+
+![SalesNova Dashboard](assets/dashboard.png)
 ---
 
 ## Project Structure
