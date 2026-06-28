@@ -15,5 +15,8 @@ dist/
 .ruff_cache/
 db.sqlite3
 
+#macOS
+.DS_Store 
+
 # Runtime access-control audit log
 access_audit.log
