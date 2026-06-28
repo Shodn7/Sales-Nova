@@ -1,6 +1,6 @@
 # SalesNova
 
-An AI-powered CRM assistant that turns sales conversations into structured CRM updates, follow-ups, and sales insights.
+An AI-powered CRM assistant built with FastAPI, LangGraph, RAG, PostgreSQL, and Docker that transforms natural language sales conversations into structured CRM updates, automated follow-ups, and actionable sales insights.
 
 ---
 
@@ -197,6 +197,34 @@ Each agent prompt includes 2–3 examples to reduce hallucinations:
 
 ---
 
-## Branch
+⸻
 
-Active development branch: `ruba-branch`
+Docker Support
+
+SalesNova is fully containerized using Docker to ensure consistent deployment and portability across different environments.
+
+Build Docker Image:
+
+docker build -t sales-nova .
+
+Run Docker Container:
+
+docker run -d -p 8000:8000 --env-file .env sales-nova
+
+Verify Running Container:
+
+docker ps
+
+Access the API
+
+Once the container is running, the FastAPI Swagger documentation will be available at:
+
+http://localhost:8000/docs
+
+Run Using Docker Compose:
+
+docker compose up -d
+
+To stop all services:
+
+docker compose down
