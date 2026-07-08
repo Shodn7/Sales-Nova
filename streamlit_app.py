@@ -11,6 +11,20 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from langchain_openai import ChatOpenAI
 
+# ── Streamlit Cloud: mirror secrets into environment variables BEFORE importing
+# app modules that read them (rag_tools, database, email, etc.). Locally this is
+# a no-op because values come from .env. Wrapped in try/except so it's harmless
+# when no secrets file exists.
+try:
+    for _k in ("OPENAI_API_KEY", "DATABASE_URL", "KNOWLEDGE_DIR",
+               "AUTHORIZED_MANAGER_IDS", "EMAIL_SEND_ENABLED",
+               "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD",
+               "DEMO_RECIPIENT"):
+        if not os.environ.get(_k) and _k in st.secrets:
+            os.environ[_k] = str(st.secrets[_k])
+except Exception:
+    pass
+
 from app.tools.rag_tools import (
     search_sales_knowledge,
     search_lead_qualification_knowledge,
@@ -1574,6 +1588,11 @@ CALL_BRIEF_TRIGGERS = [
     "dial", "place a call", "place call", "prep call", "prepare to call",
     "prepare a call", "call brief", "ready to call", "call to lead",
 ]
+# Sales coaching for the rep/manager (NOT "coaching report", which is protected).
+COACHING_TRIGGERS = [
+    "coaching", "coach me", "sales coaching", "sales tips", "give me tips",
+    "how can i improve", "how do i improve", "improve my sales", "what should i focus on",
+]
 DELETE_KEYWORDS  = ["delete", "remove", "drop"]
 CONFIRM_KEYWORDS = ["yes", "confirm", "ok", "sure", "proceed", "do it", "go ahead", "approve", "commit"]
 CANCEL_KEYWORDS  = ["cancel", "no", "stop", "nevermind", "never mind", "abort", "discard"]
@@ -1672,6 +1691,9 @@ def classify_message(user_message: str) -> str:
     )
     if _is_protected:
         return "protected"
+    # Sales coaching (after protected so "coaching report" stays manager-only)
+    if any(t in msg for t in COACHING_TRIGGERS):
+        return "coaching"
     if any(k in msg for k in DELETE_KEYWORDS):
         return "delete"
     # Pasted email thread → email parsing (create lead from email)
@@ -1960,28 +1982,23 @@ def handle_write_preview(user_message: str) -> str:
             f"Type **yes** to confirm or **cancel** to abort."
         )
 
-    # ── CREATE LEAD — clarification: contact given but company missing ──────────
-    incomplete_lead = re.match(
-        r'(?:add|create\s+lead|new\s+lead)\s+([A-Za-z_\-]+)\s*$', msg
-    )
-    if incomplete_lead:
-        contact_name = incomplete_lead.group(1).replace("_", " ").title()
-        st.session_state["pending_clarification"] = {"field": "company", "contact": contact_name}
-        return (
-            f"📝 I can create a lead for **{contact_name}**, but I need one more detail:\n\n"
-            f"**Which company is {contact_name} from?** (just reply with the company name)"
-        )
-
-    # ── CREATE LEAD ────────────────────────────────────────────────────────────
-    # Patterns: "add Shahad from FutureTech", "create lead John at Acme budget 50000"
+    # ── CREATE LEAD (name + company, optional budget) ──────────────────────────
+    # Handles: "add Shahad from FutureTech", "add lead John from Acme",
+    #   "create lead John at Acme budget 50000",
+    #   "create new lead Amelia Sam from TechSales with budget 25000".
+    # Optional new/lead/a keywords are consumed; names and companies may be multi-word.
     lead_create = re.search(
-        r'(?:add|create\s+lead|new\s+lead)\s+([A-Za-z_\-]+)\s+(?:from|at|@)\s+([A-Za-z_\-]+(?:\s+\d+)?)(.*)',
-        msg
+        r'(?:add|create|register|new)(?:\s+(?:new|lead))*\s+'
+        r'([A-Za-z][A-Za-z .\-]*?)\s+'
+        r'(?:from|at|@|for)\s+'
+        r'([A-Za-z0-9][A-Za-z0-9 .\-&]*?)'
+        r'(\s+(?:with\s+)?budget\s+\d+.*|\s*$)',
+        msg,
     )
     if lead_create:
-        contact_name = lead_create.group(1).replace("_", " ").title()
-        company_name = lead_create.group(2).replace("_", " ").title()
-        extras       = lead_create.group(3)
+        contact_name = lead_create.group(1).replace("_", " ").strip().title()
+        company_name = lead_create.group(2).replace("_", " ").strip().title()
+        extras       = lead_create.group(3) or ""
         budget_match = re.search(r'budget\s+(\d+)', extras)
         budget       = int(budget_match.group(1)) if budget_match else None
         st.session_state["pending_write"] = {
@@ -1998,6 +2015,18 @@ def handle_write_preview(user_message: str) -> str:
             f"{budget_line}\n"
             f"- **Status:** New\n\n"
             f"Type **yes** to confirm or **cancel** to abort."
+        )
+
+    # ── CREATE LEAD — contact given but company missing → ask for it ────────────
+    incomplete_lead = re.match(
+        r'(?:add|create|register|new)(?:\s+(?:new|lead))*\s+([A-Za-z][A-Za-z .\-]*?)\s*$', msg
+    )
+    if incomplete_lead:
+        contact_name = incomplete_lead.group(1).replace("_", " ").strip().title()
+        st.session_state["pending_clarification"] = {"field": "company", "contact": contact_name}
+        return (
+            f"I can create a lead for **{contact_name}**, but I need one more detail:\n\n"
+            f"**Which company is {contact_name} from?** (just reply with the company name)"
         )
 
     # Fallback: hand off to LLM for complex write intents
@@ -2596,6 +2625,52 @@ def handle_call_brief(user_message: str) -> str:
         f"**Risk Indicators**\n{_b(risks)}\n\n"
         f"**Suggested Opening**\n{opening}\n\n"
         f"**Suggested Next Step**\n- {next_step}"
+    )
+
+
+def handle_coaching(user_message: str) -> str:
+    """Real sales coaching, grounded in the live pipeline — not generic advice
+    and not knowledge-base product content."""
+    intel = get_analytics_intel()
+    if not intel:
+        return "**Sales Coaching**\n\nNo pipeline data is available to coach on yet."
+    seg = intel["segments"]
+    ch  = intel["channels"]
+    best  = ch[0]  if ch else {"name": "—", "win": 0.0}
+    worst = ch[-1] if ch else {"name": "—", "win": 0.0}
+    tips = []
+    if intel["nego"] < intel["open"]:
+        tips.append(
+            f"**Fix the funnel bottleneck.** Only {intel['nego']:,} deals are in Negotiation versus "
+            f"{intel['open']:,} Open — deals are skipping the negotiation step. Add a negotiation stage so "
+            f"you can intervene before a deal is won or lost."
+        )
+    tips.append(
+        f"**Contact new leads within 24 hours.** {seg['cold']:,} leads are still cold and unworked — "
+        f"speed-to-lead is the number-one win-rate driver."
+    )
+    tips.append(
+        f"**Prioritize high-value deals.** Work the {seg['hot']:,} hot leads and {seg['high_value']:,} "
+        f"deals above $400K before momentum decays."
+    )
+    if intel["churn_ct"]:
+        tips.append(
+            f"**Rescue stalled deals.** {intel['churn_ct']:,} high-value deals ({_money(intel['churn_val'])}) "
+            f"have had no activity for 30+ days — re-engage them this week."
+        )
+    tips.append(
+        f"**Double down on your best channel.** {best['name']} converts at {best['win']:.1f}% versus "
+        f"{worst['name']} at {worst['win']:.1f}% — shift prospecting toward {best['name']}."
+    )
+    tips.append(
+        f"**Lift your win rate ({intel['win_rate']:.0f}%) with tighter qualification** — confirm budget and "
+        f"the decision maker early in every deal."
+    )
+    body = "\n".join(f"• {t}" for t in tips)
+    return (
+        "**Sales Coaching — based on your live pipeline**\n\n" + body +
+        f"\n\n**Suggested Next Step:** Start with the biggest lever — re-engage the "
+        f"{intel['churn_ct']:,} stalled high-value deals today."
     )
 
 
@@ -3252,7 +3327,7 @@ def page_ai():
             st.session_state.pop("pending_clarification", None)
 
         msg_type = classify_message(prompt)
-        streamed = msg_type not in ("cancel", "confirm", "delete", "direct_db", "write", "call_brief", "protected", "manager_verify")
+        streamed = msg_type not in ("cancel", "confirm", "delete", "direct_db", "write", "call_brief", "protected", "manager_verify", "coaching")
         with st.chat_message("assistant", avatar=_chat_avatar("assistant")):
             # Typing indicator (smooth Lucide loader) while the answer is prepared
             typing = st.empty()
@@ -3276,6 +3351,8 @@ def page_ai():
                 response = handle_direct_db(prompt)
             elif msg_type == "call_brief":
                 response = handle_call_brief(prompt)
+            elif msg_type == "coaching":
+                response = handle_coaching(prompt)
             elif msg_type == "protected":
                 response = handle_protected_request(prompt)
             elif msg_type == "manager_verify":

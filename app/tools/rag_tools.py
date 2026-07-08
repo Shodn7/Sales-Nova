@@ -11,7 +11,16 @@ from sqlalchemy import text
 load_dotenv()
 
 EMBEDDING_MODEL = "text-embedding-3-small"
-embeddings_model = OpenAIEmbeddings(model=EMBEDDING_MODEL)
+
+_embeddings_model = None
+def _embeddings() -> OpenAIEmbeddings:
+    """Build the embeddings client lazily so importing this module never needs
+    the OpenAI key at startup. This prevents the whole app from crashing on
+    load (e.g. on Streamlit Cloud before secrets are available)."""
+    global _embeddings_model
+    if _embeddings_model is None:
+        _embeddings_model = OpenAIEmbeddings(model=EMBEDDING_MODEL)
+    return _embeddings_model
 
 KNOWLEDGE_DIR = Path(__file__).parent.parent.parent / "data" / "knowledge_base"
 
@@ -24,7 +33,7 @@ def _search_pgvector(query: str, k: int = 4) -> str | None:
     if "sqlite" in db_url:
         return None  # SQLite doesn't support pgvector
     try:
-        query_vector = embeddings_model.embed_query(query)
+        query_vector = _embeddings().embed_query(query)
         db = SessionLocal()
         try:
             rows = db.execute(
@@ -67,7 +76,7 @@ def _get_faiss_store():
             docs.extend(chunks)
         if not docs:
             raise RuntimeError(f"No knowledge base files found in {KNOWLEDGE_DIR}")
-        _faiss_store = FAISS.from_documents(docs, embeddings_model)
+        _faiss_store = FAISS.from_documents(docs, _embeddings())
     return _faiss_store
 
 
